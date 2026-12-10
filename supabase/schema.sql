@@ -431,3 +431,257 @@ $$;
 grant execute on function public.create_public_booking(
   text, uuid, date, time, text, text, text, text, text, text, text, text
 ) to anon, authenticated;
+
+-- ============================================================================
+-- Team-Only Admin Panel (locked admin_users table + SECURITY DEFINER RPCs)
+-- ============================================================================
+create table if not exists public.admin_users (
+  email text primary key,
+  created_at timestamptz not null default now()
+);
+
+alter table public.admin_users enable row level security;
+
+insert into public.admin_users (email)
+values ('admin@pawandbook.com')
+on conflict (email) do nothing;
+
+create or replace function public.is_current_user_admin()
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.admin_users a
+    where lower(a.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+$$;
+
+create or replace function public.admin_check_access()
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select public.is_current_user_admin();
+$$;
+
+grant execute on function public.admin_check_access() to authenticated;
+
+create or replace function public.admin_list_businesses()
+returns table (
+  id uuid,
+  name text,
+  slug text,
+  currency text,
+  owner_email text,
+  notification_email text,
+  trial_started_at timestamptz,
+  trial_ends_at timestamptz,
+  subscription_status text,
+  paddle_customer_id text,
+  max_bookings_per_month integer,
+  max_services integer,
+  max_customers integer,
+  created_at timestamptz,
+  bookings_this_month integer,
+  customers_count integer,
+  services_count integer
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_current_user_admin() then
+    raise exception '403 Forbidden: Paw&Book team admin access required.';
+  end if;
+
+  return query
+  select
+    b.id,
+    b.name,
+    b.slug,
+    b.currency,
+    b.owner_email,
+    b.notification_email,
+    b.trial_started_at,
+    b.trial_ends_at,
+    b.subscription_status,
+    b.paddle_customer_id,
+    b.max_bookings_per_month,
+    b.max_services,
+    b.max_customers,
+    b.created_at,
+    (
+      select count(*)::integer
+      from public.bookings bk
+      where bk.business_id = b.id
+        and bk.status <> 'cancelled'
+        and bk.booking_date >= date_trunc('month', current_date)::date
+        and bk.booking_date < (date_trunc('month', current_date) + interval '1 month')::date
+    ) as bookings_this_month,
+    (
+      select count(*)::integer
+      from public.customers c
+      where c.business_id = b.id
+    ) as customers_count,
+    (
+      select count(*)::integer
+      from public.services s
+      where s.business_id = b.id
+    ) as services_count
+  from public.businesses b
+  order by b.created_at desc;
+end;
+$$;
+
+grant execute on function public.admin_list_businesses() to authenticated;
+
+create or replace function public.admin_extend_trial(
+  p_business_id uuid,
+  p_extra_days integer
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_business public.businesses%rowtype;
+  v_base timestamptz;
+  v_next_status text;
+begin
+  if not public.is_current_user_admin() then
+    raise exception '403 Forbidden: Paw&Book team admin access required.';
+  end if;
+
+  if p_extra_days not in (7, 14, 30) then
+    raise exception 'Invalid trial extension days.';
+  end if;
+
+  select * into v_business from public.businesses where id = p_business_id;
+  if not found then
+    raise exception 'Shop not found.';
+  end if;
+
+  v_base := greatest(now(), coalesce(v_business.trial_ends_at, now()));
+  v_next_status := case when v_business.subscription_status = 'active' then 'active' else 'trial' end;
+
+  update public.businesses
+  set
+    trial_ends_at = v_base + make_interval(days => p_extra_days),
+    subscription_status = v_next_status
+  where id = p_business_id;
+
+  return v_business.name;
+end;
+$$;
+
+grant execute on function public.admin_extend_trial(uuid, integer) to authenticated;
+
+create or replace function public.admin_set_status(
+  p_business_id uuid,
+  p_status text
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text;
+begin
+  if not public.is_current_user_admin() then
+    raise exception '403 Forbidden: Paw&Book team admin access required.';
+  end if;
+
+  if p_status not in ('trial', 'active', 'past_due', 'expired', 'suspended') then
+    raise exception 'Invalid subscription status.';
+  end if;
+
+  update public.businesses
+  set subscription_status = p_status
+  where id = p_business_id
+  returning name into v_name;
+
+  if v_name is null then
+    raise exception 'Shop not found.';
+  end if;
+
+  return v_name;
+end;
+$$;
+
+grant execute on function public.admin_set_status(uuid, text) to authenticated;
+
+create or replace function public.admin_update_limits(
+  p_business_id uuid,
+  p_max_bookings integer,
+  p_max_services integer,
+  p_max_customers integer
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text;
+begin
+  if not public.is_current_user_admin() then
+    raise exception '403 Forbidden: Paw&Book team admin access required.';
+  end if;
+
+  if p_max_bookings < 1 or p_max_services < 1 or p_max_customers < 1 then
+    raise exception 'All limits must be 1 or higher.';
+  end if;
+
+  update public.businesses
+  set
+    max_bookings_per_month = p_max_bookings,
+    max_services = p_max_services,
+    max_customers = p_max_customers
+  where id = p_business_id
+  returning name into v_name;
+
+  if v_name is null then
+    raise exception 'Shop not found.';
+  end if;
+
+  return v_name;
+end;
+$$;
+
+grant execute on function public.admin_update_limits(uuid, integer, integer, integer) to authenticated;
+
+create or replace function public.admin_delete_shop(
+  p_business_id uuid
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text;
+begin
+  if not public.is_current_user_admin() then
+    raise exception '403 Forbidden: Paw&Book team admin access required.';
+  end if;
+
+  delete from public.businesses
+  where id = p_business_id
+  returning name into v_name;
+
+  if v_name is null then
+    raise exception 'Shop not found.';
+  end if;
+
+  return v_name;
+end;
+$$;
+
+grant execute on function public.admin_delete_shop(uuid) to authenticated;

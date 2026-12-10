@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertTriangle, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient, isAdminEmail } from "@/lib/supabase/admin";
-import { getMonthPrefix } from "@/lib/format";
 import { SetupNotice } from "@/components/setup-notice";
 import type { Business } from "@/types/database";
 import { AdminConsole, type AdminShopRow } from "./admin-console";
 
 export const dynamic = "force-dynamic";
+
+type AdminListRpcRow = Business & {
+  bookings_this_month: number;
+  customers_count: number;
+  services_count: number;
+};
 
 export default async function AdminPage() {
   if (!isSupabaseConfigured()) {
@@ -25,7 +29,9 @@ export default async function AdminPage() {
     redirect("/login?next=/admin");
   }
 
-  if (!isAdminEmail(user.email)) {
+  const { data: isAllowed } = await supabase.rpc("admin_check_access");
+
+  if (isAllowed !== true) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-2xl border border-rose-200 p-8 text-center shadow-xs">
@@ -49,81 +55,42 @@ export default async function AdminPage() {
     );
   }
 
-  const adminClient = createAdminClient();
-  if (!adminClient) {
+  const { data: rows, error } = await supabase.rpc("admin_list_businesses");
+
+  if (error) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="max-w-lg w-full bg-white rounded-2xl border border-amber-200 p-6 sm:p-8 shadow-xs space-y-3">
-          <div className="flex items-center gap-2 text-amber-800 font-bold text-lg">
-            <AlertTriangle className="h-5 w-5 text-amber-600" />
-            Add SUPABASE_SERVICE_ROLE_KEY for Admin Panel
-          </div>
-          <p className="text-sm text-stone-600">
-            You are signed in as an admin (<strong>{user.email}</strong>), but{" "}
-            <code className="bg-stone-100 px-1.5 py-0.5 rounded text-xs">
-              SUPABASE_SERVICE_ROLE_KEY
-            </code>{" "}
-            is not set in your server environment variables yet.
-          </p>
-          <p className="text-xs text-stone-500">
-            Add your Supabase Secret / Service Role key as{" "}
-            <code>SUPABASE_SERVICE_ROLE_KEY</code> in{" "}
-            <code>.env.local</code> and Vercel Environment Variables (never
-            prefix it with <code>NEXT_PUBLIC_</code>).
-          </p>
+        <div className="max-w-md w-full bg-white rounded-2xl border border-rose-200 p-6 text-center">
+          <h1 className="text-lg font-bold text-stone-900">
+            Could not load admin data
+          </h1>
+          <p className="mt-2 text-sm text-rose-700">{error.message}</p>
         </div>
       </div>
     );
   }
 
-  const monthStart = `${getMonthPrefix()}-01`;
-
-  const [businessesRes, bookingsRes, customersRes, servicesRes] =
-    await Promise.all([
-      adminClient
-        .from("businesses")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .returns<Business[]>(),
-      adminClient
-        .from("bookings")
-        .select("business_id, booking_date, status")
-        .neq("status", "cancelled")
-        .gte("booking_date", monthStart),
-      adminClient.from("customers").select("business_id"),
-      adminClient.from("services").select("business_id"),
-    ]);
-
-  const bookingsByShop = new Map<string, number>();
-  for (const b of bookingsRes.data ?? []) {
-    bookingsByShop.set(
-      b.business_id,
-      (bookingsByShop.get(b.business_id) ?? 0) + 1
-    );
-  }
-
-  const customersByShop = new Map<string, number>();
-  for (const c of customersRes.data ?? []) {
-    customersByShop.set(
-      c.business_id,
-      (customersByShop.get(c.business_id) ?? 0) + 1
-    );
-  }
-
-  const servicesByShop = new Map<string, number>();
-  for (const s of servicesRes.data ?? []) {
-    servicesByShop.set(
-      s.business_id,
-      (servicesByShop.get(s.business_id) ?? 0) + 1
-    );
-  }
-
-  const shops: AdminShopRow[] = (businessesRes.data ?? []).map((b) => ({
-    ...b,
-    bookingsThisMonth: bookingsByShop.get(b.id) ?? 0,
-    customersCount: customersByShop.get(b.id) ?? 0,
-    servicesCount: servicesByShop.get(b.id) ?? 0,
-  }));
+  const shops: AdminShopRow[] = ((rows ?? []) as AdminListRpcRow[]).map(
+    (r) => ({
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      currency: r.currency,
+      owner_email: r.owner_email,
+      notification_email: r.notification_email,
+      trial_started_at: r.trial_started_at,
+      trial_ends_at: r.trial_ends_at,
+      subscription_status: r.subscription_status,
+      paddle_customer_id: r.paddle_customer_id,
+      max_bookings_per_month: r.max_bookings_per_month,
+      max_services: r.max_services,
+      max_customers: r.max_customers,
+      created_at: r.created_at,
+      bookingsThisMonth: r.bookings_this_month ?? 0,
+      customersCount: r.customers_count ?? 0,
+      servicesCount: r.services_count ?? 0,
+    })
+  );
 
   return <AdminConsole adminEmail={user.email ?? ""} shops={shops} />;
 }

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ensureBusinessProfile } from "@/lib/business";
-import { isAdminEmail } from "@/lib/supabase/admin";
+import { isAdminEmail } from "@/lib/admin-auth";
 import { isValidEmail } from "@/lib/format";
 
 export type AuthActionState = {
@@ -87,15 +87,18 @@ export async function loginAction(
   }
 
   // Team admins go directly to /admin without creating a provider shop profile
-  if (data.user && isAdminEmail(data.user.email)) {
-    if (nextPath.startsWith("/dashboard")) {
-      await ensureBusinessProfile(supabase, data.user);
-      redirect(nextPath);
-    }
-    redirect("/admin");
-  }
-
   if (data.user) {
+    const { data: isDbAdmin } = await supabase.rpc("admin_check_access");
+    const isTeamAdmin = isDbAdmin === true || isAdminEmail(data.user.email);
+
+    if (isTeamAdmin) {
+      if (nextPath.startsWith("/dashboard")) {
+        await ensureBusinessProfile(supabase, data.user);
+        redirect(nextPath);
+      }
+      redirect("/admin");
+    }
+
     await ensureBusinessProfile(supabase, data.user);
   }
 

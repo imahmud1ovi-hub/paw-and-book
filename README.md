@@ -19,8 +19,11 @@ Run `supabase/migrations/20261210_v1_1_v1_2.sql` in **Supabase Dashboard → SQL
 Copy `.env.example` to `.env.local` (and set in Vercel Project Settings → Environment Variables):
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` *(server-only, required for `/admin`)*
-- `ADMIN_EMAILS` *(server-only comma-separated emails, e.g. `you@example.com`)*
 - `NEXT_PUBLIC_PADDLE_CHECKOUT_URL` *(optional placeholder until Paddle link is ready)*
+
+## Admin Panel (`/admin`)
+- No extra Vercel env vars or secret keys required!
+- Add your dedicated team admin email into `public.admin_users` (default `admin@pawandbook.com` is inserted by the migration) and create that user + password in **Supabase Dashboard → Authentication → Users**.
+- Log in at `/login` with that dedicated admin email + password to go straight to `/admin`. All other accounts get **403 Forbidden**.
 
 For new-booking emails via Resend, see `supabase/functions/notify-new-booking/README.md` (keep `RESEND_API_KEY` only as a Supabase secret).
