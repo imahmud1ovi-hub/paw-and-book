@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
+  BarChart3,
   Bell,
   CalendarCheck,
   Check,
@@ -22,9 +23,10 @@ import {
   RotateCcw,
   ShieldCheck,
   StickyNote,
+  UserCheck,
   XCircle,
 } from "lucide-react";
-import type { BookingWithDetails } from "@/types/database";
+import type { BookingWithDetails, StaffMember } from "@/types/database";
 import {
   buildWhatsAppUrl,
   formatPrice,
@@ -35,6 +37,7 @@ import {
 import { PET_TYPE_OPTIONS } from "@/lib/pet-types";
 import { createClient } from "@/lib/supabase/client";
 import {
+  assignBookingStaffAction,
   markAllBookingsSeenAction,
   markBookingSeenAction,
   toggleBookingPaymentAction,
@@ -46,6 +49,7 @@ type FilterTab = "today" | "upcoming" | "all";
 export function BookingsBoard({
   businessId,
   bookings,
+  staff,
   currency,
   businessSlug,
   servicesCount,
@@ -53,9 +57,11 @@ export function BookingsBoard({
   isReadOnly,
   initialToday,
   initialMonthPrefix,
+  monthlyProfitSummary,
 }: {
   businessId: string;
   bookings: BookingWithDetails[];
+  staff: StaffMember[];
   currency: string;
   businessSlug: string;
   servicesCount: number;
@@ -63,6 +69,12 @@ export function BookingsBoard({
   isReadOnly: boolean;
   initialToday: string;
   initialMonthPrefix: string;
+  monthlyProfitSummary: {
+    revenue: number;
+    totalCosts: number;
+    profit: number;
+    profitPercent: number;
+  };
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<FilterTab>("today");
@@ -289,6 +301,14 @@ export function BookingsBoard({
     });
   }
 
+  function handleAssignStaff(bookingId: string, staffId: string) {
+    if (isReadOnly) return;
+    setLocallySeenIds((prev) => new Set(prev).add(bookingId));
+    startTransition(async () => {
+      await assignBookingStaffAction(bookingId, staffId || null);
+    });
+  }
+
   async function handleCopyPhone(bookingId: string, phone: string) {
     try {
       await navigator.clipboard.writeText(phone);
@@ -333,6 +353,58 @@ export function BookingsBoard({
           </div>
         </div>
       )}
+
+      {/* Monthly Profit Summary Strip (links to /reports) */}
+      <section className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-5 sm:gap-8">
+          <div className="flex items-center gap-2 text-stone-900 font-bold text-sm">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <BarChart3 className="h-4 w-4" />
+            </span>
+            <span>This Month</span>
+          </div>
+          <div>
+            <div className="text-[11px] font-semibold uppercase text-stone-500">
+              Revenue (Paid)
+            </div>
+            <div className="text-base font-extrabold text-stone-900">
+              {formatPrice(monthlyProfitSummary.revenue, currency)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] font-semibold uppercase text-stone-500">
+              Costs
+            </div>
+            <div className="text-base font-extrabold text-stone-700">
+              {formatPrice(monthlyProfitSummary.totalCosts, currency)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] font-semibold uppercase text-stone-500">
+              Profit
+            </div>
+            <div
+              className={`text-base font-extrabold ${
+                monthlyProfitSummary.profit >= 0
+                  ? "text-emerald-700"
+                  : "text-rose-700"
+              }`}
+            >
+              {formatPrice(monthlyProfitSummary.profit, currency)}{" "}
+              <span className="text-xs font-semibold opacity-80">
+                ({monthlyProfitSummary.profitPercent.toFixed(1)}%)
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <Link
+          href="/reports"
+          className="px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-xs font-bold text-teal-800 transition"
+        >
+          View Reports &amp; Charts →
+        </Link>
+      </section>
 
       {/* Monthly limit usage + Unread new bookings bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200/80 bg-white px-4 py-3 shadow-xs">
@@ -808,6 +880,32 @@ export function BookingsBoard({
                       >
                         {isPaid ? "Paid ✓" : "Unpaid — Mark paid"}
                       </button>
+
+                      {/* Assign to staff dropdown */}
+                      <div
+                        className="flex items-center gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <UserCheck className="h-3.5 w-3.5 text-stone-400 shrink-0" />
+                        <select
+                          aria-label="Assign booking to staff"
+                          disabled={isPending || isReadOnly || isCancelled}
+                          value={booking.staff_id ?? ""}
+                          onChange={(e) =>
+                            handleAssignStaff(booking.id, e.target.value)
+                          }
+                          className="rounded-lg border border-stone-200 bg-white px-2 py-1 text-xs font-medium text-stone-700 focus:border-teal-600 focus:outline-none disabled:opacity-50"
+                        >
+                          <option value="">Assign to staff...</option>
+                          {staff
+                            .filter((s) => s.active || s.id === booking.staff_id)
+                            .map((member) => (
+                              <option key={member.id} value={member.id}>
+                                {member.name} ({member.role})
+                              </option>
+                            ))}
+                        </select>
+                      </div>
 
                       {!isReadOnly && (
                         <div className="flex items-center gap-1.5">

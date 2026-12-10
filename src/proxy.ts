@@ -40,6 +40,9 @@ export async function proxy(request: NextRequest) {
 
   const isProtected =
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/reports") ||
+    pathname.startsWith("/expenses") ||
+    pathname.startsWith("/staff") ||
     pathname.startsWith("/billing") ||
     pathname.startsWith("/admin");
 
@@ -85,6 +88,9 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/reports/:path*",
+    "/expenses/:path*",
+    "/staff/:path*",
     "/billing",
     "/admin/:path*",
     "/login",

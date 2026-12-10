@@ -56,11 +56,74 @@ export type Customer = {
   created_at: string;
 };
 
+export type SalaryType = "per_service" | "per_day" | "monthly" | "percent";
+
+export type StaffMember = {
+  id: string;
+  business_id: string;
+  name: string;
+  phone: string;
+  role: string;
+  duty_start: string; // "HH:MM:SS"
+  duty_end: string; // "HH:MM:SS"
+  working_days: number[]; // 0 = Sunday ... 6 = Saturday
+  salary_type: SalaryType;
+  salary_amount: number;
+  joined_date: string; // "YYYY-MM-DD"
+  active: boolean;
+  created_at: string;
+};
+
+export type AttendanceStatus = "present" | "absent" | "leave" | "late";
+
+export type AttendanceRecord = {
+  id: string;
+  business_id: string;
+  staff_id: string;
+  attendance_date: string; // "YYYY-MM-DD"
+  status: AttendanceStatus;
+  check_in: string | null;
+  check_out: string | null;
+  created_at: string;
+};
+
+export type StaffPayslip = {
+  id: string;
+  business_id: string;
+  staff_id: string;
+  bill_month: string; // "YYYY-MM"
+  payment_status: "unpaid" | "paid";
+  paid_at: string | null;
+  created_at: string;
+};
+
+export const EXPENSE_CATEGORIES = [
+  "Rent",
+  "Shampoo",
+  "Food",
+  "Transport",
+  "Electricity",
+  "Other",
+] as const;
+
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export type Expense = {
+  id: string;
+  business_id: string;
+  expense_date: string; // "YYYY-MM-DD"
+  category: ExpenseCategory;
+  amount: number;
+  note: string;
+  created_at: string;
+};
+
 export type Booking = {
   id: string;
   business_id: string;
   service_id: string;
   customer_id: string;
+  staff_id: string | null;
   booking_date: string; // "YYYY-MM-DD"
   start_time: string; // "HH:MM:SS"
   end_time: string; // "HH:MM:SS"
@@ -89,6 +152,7 @@ export type BookingWithDetails = Booking & {
     | "allergies"
     | "notes"
   > | null;
+  staff?: Pick<StaffMember, "id" | "name" | "role"> | null;
 };
 
 export type BusinessMediaCategory = "center" | "service" | "video";
@@ -113,4 +177,14 @@ export const DAY_NAMES = [
   "Thursday",
   "Friday",
   "Saturday",
+] as const;
+
+export const SHORT_DAY_NAMES = [
+  "Sun",
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
 ] as const;

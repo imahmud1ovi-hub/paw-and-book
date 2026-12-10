@@ -84,3 +84,29 @@ export async function markAllBookingsSeenAction() {
 
   revalidatePath("/dashboard");
 }
+
+export async function assignBookingStaffAction(
+  bookingId: string,
+  staffId: string | null
+) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return;
+
+  const access = await checkBusinessWriteAccess(supabase, user.id);
+  if (!access.allowed) return;
+
+  await supabase
+    .from("bookings")
+    .update({ staff_id: staffId || null, is_seen: true })
+    .eq("id", bookingId)
+    .eq("business_id", user.id);
+
+  revalidatePath("/dashboard");
+  revalidatePath("/reports");
+  revalidatePath("/staff");
+  revalidatePath("/staff/bill");
+}
