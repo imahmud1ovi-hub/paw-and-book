@@ -154,10 +154,20 @@ export default async function PublicBookingPage({
           />
         )}
 
-        <footer className="text-center text-xs text-stone-400 pt-2">
-          Powered by{" "}
-          <Link href="/" className="hover:text-stone-600 underline">
-            Paw&amp;Book
+        <footer className="text-center text-xs text-stone-400 pt-2 flex items-center justify-center gap-3">
+          <span>
+            Powered by{" "}
+            <Link href="/" className="hover:text-stone-600 underline">
+              Paw&amp;Book
+            </Link>
+          </span>
+          <span>•</span>
+          <Link href="/privacy" className="hover:text-stone-600 underline">
+            Privacy
+          </Link>
+          <span>•</span>
+          <Link href="/terms" className="hover:text-stone-600 underline">
+            Terms
           </Link>
         </footer>
       </div>

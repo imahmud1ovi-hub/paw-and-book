@@ -63,6 +63,9 @@ export default async function BillingPage() {
   const checkoutUrl = (
     process.env.NEXT_PUBLIC_PADDLE_CHECKOUT_URL ?? ""
   ).trim();
+  const supportEmail = (
+    process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "support@pawandbook.com"
+  ).trim();
   const trialEndsDate = new Date(business.trial_ends_at).toLocaleDateString(
     "en-US",
     { year: "numeric", month: "short", day: "numeric" }
@@ -220,21 +223,25 @@ export default async function BillingPage() {
             ) : (
               <div className="space-y-2 w-full sm:w-auto">
                 <a
-                  href="#paddle-checkout-placeholder"
+                  href={`mailto:${supportEmail}?subject=${encodeURIComponent(
+                    `Activate Paw&Book Pro — ${business.name}`
+                  )}&body=${encodeURIComponent(
+                    `Hi Paw&Book team,\n\nI would like to activate the $14.99/mo Pro plan for my shop:\nShop name: ${business.name}\nBooking link: /book/${business.slug}\nAccount email: ${business.owner_email}\n`
+                  )}`}
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold transition shadow-sm"
                 >
                   <CreditCard className="h-4 w-4" />
                   Subscribe — ${PLAN_PRICE_USD.toFixed(2)}/mo
                 </a>
-                <p
-                  id="paddle-checkout-placeholder"
-                  className="text-xs text-stone-500"
-                >
-                  Paddle checkout link placeholder — set{" "}
-                  <code className="bg-stone-100 px-1 rounded">
-                    NEXT_PUBLIC_PADDLE_CHECKOUT_URL
-                  </code>{" "}
-                  when your Paddle/Polar link is ready.
+                <p className="text-xs text-stone-500">
+                  Direct checkout opens soon — click above to email{" "}
+                  <span className="font-medium text-stone-700">
+                    {supportEmail}
+                  </span>{" "}
+                  and we&apos;ll activate your Pro plan right away.{" "}
+                  <Link href="/terms" className="underline hover:text-stone-700">
+                    Terms &amp; Refunds
+                  </Link>
                 </p>
               </div>
             )}

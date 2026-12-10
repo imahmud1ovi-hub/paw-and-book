@@ -121,8 +121,8 @@ export function CustomersManager({
             Add customer &amp; pet record
           </h2>
           <p className="mt-1 text-sm text-stone-600">
-            Use sample or fake data while testing (never real customer phone
-            numbers).
+            Save customer contact details, pet type, vaccine history, allergies,
+            and care notes privately for your shop.
           </p>
 
           {createState.error && (
@@ -150,7 +150,7 @@ export function CustomersManager({
                   name="ownerName"
                   type="text"
                   required
-                  placeholder="e.g. Amina Rahman (Sample)"
+                  placeholder="e.g. Amina Rahman"
                   className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
                 />
               </div>
