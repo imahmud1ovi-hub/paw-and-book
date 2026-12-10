@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { checkBusinessWriteAccess } from "@/lib/business";
+import { isSupportedCurrency } from "@/lib/format";
 
 export type ServiceActionState = {
   error?: string;
@@ -192,4 +193,42 @@ export async function deleteServiceAction(
 
   revalidatePath("/dashboard/services");
   return { success: "Service deleted." };
+}
+
+export async function updateCurrencyAction(
+  nextCurrency: string
+): Promise<ServiceActionState> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Please log in again." };
+  }
+
+  const access = await checkBusinessWriteAccess(supabase, user.id);
+  if (!access.allowed || !access.business) {
+    return { error: access.error ?? "Account is read-only." };
+  }
+
+  const code = nextCurrency.trim().toUpperCase();
+  if (!isSupportedCurrency(code)) {
+    return { error: "Unsupported currency." };
+  }
+
+  const { error } = await supabase
+    .from("businesses")
+    .update({ currency: code })
+    .eq("id", user.id);
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/services");
+  revalidatePath("/dashboard/hours");
+  revalidatePath(`/book/${access.business.slug}`);
+  return { success: `Shop currency updated to ${code}.` };
 }

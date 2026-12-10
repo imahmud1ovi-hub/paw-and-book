@@ -3,11 +3,12 @@
 import { useActionState, useState, useTransition } from "react";
 import { Clock, Eye, EyeOff, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { Service } from "@/types/database";
-import { formatPrice } from "@/lib/format";
+import { SUPPORTED_CURRENCIES, formatPrice } from "@/lib/format";
 import {
   createServiceAction,
   deleteServiceAction,
   toggleServiceActiveAction,
+  updateCurrencyAction,
   updateServiceAction,
   type ServiceActionState,
 } from "./actions";
@@ -30,8 +31,19 @@ export function ServicesManager({
     initialState
   );
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [selectedCurrency, setSelectedCurrency] = useState<string>(currency);
   const [feedback, setFeedback] = useState<ServiceActionState | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function handleCurrencyChange(nextCode: string) {
+    if (isReadOnly) return;
+    setSelectedCurrency(nextCode);
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await updateCurrencyAction(nextCode);
+      setFeedback(res);
+    });
+  }
 
   function handleToggle(service: Service) {
     setFeedback(null);
@@ -51,6 +63,30 @@ export function ServicesManager({
 
   return (
     <div className="space-y-6">
+      {/* Quick Shop Currency Switcher */}
+      <section className="bg-white rounded-2xl border border-stone-200/80 px-5 py-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="text-sm font-bold text-stone-900">Shop currency</div>
+          <p className="text-xs text-stone-500">
+            Applies to all service prices, your dashboard totals, and your
+            public booking page.
+          </p>
+        </div>
+        <select
+          aria-label="Shop currency"
+          disabled={isReadOnly || isPending}
+          value={selectedCurrency}
+          onChange={(e) => handleCurrencyChange(e.target.value)}
+          className="rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-sm font-semibold text-stone-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:opacity-50"
+        >
+          {SUPPORTED_CURRENCIES.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </section>
+
       {/* Add Service Form */}
       {!isReadOnly && (
         <section className="bg-white rounded-2xl border border-stone-200/80 p-5 sm:p-6 shadow-xs">
@@ -99,7 +135,7 @@ export function ServicesManager({
               htmlFor="service-price"
               className="block text-xs font-semibold text-stone-700 mb-1"
             >
-              Price ({currency})
+              Price ({selectedCurrency})
             </label>
             <input
               id="service-price"
@@ -178,7 +214,7 @@ export function ServicesManager({
                 {editingId === service.id ? (
                   <EditServiceRow
                     service={service}
-                    currency={currency}
+                    currency={selectedCurrency}
                     onCancel={() => setEditingId(null)}
                     onDone={(res) => {
                       setEditingId(null);
@@ -206,7 +242,7 @@ export function ServicesManager({
                       </div>
                       <div className="mt-1 flex items-center gap-3 text-sm text-stone-600">
                         <span className="font-semibold text-teal-700">
-                          {formatPrice(Number(service.price), currency)}
+                          {formatPrice(Number(service.price), selectedCurrency)}
                         </span>
                         <span className="inline-flex items-center gap-1 text-stone-500">
                           <Clock className="h-3.5 w-3.5" />

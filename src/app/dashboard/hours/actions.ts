@@ -24,7 +24,7 @@ export async function saveWorkingHoursAction(
   }
 
   const access = await checkBusinessWriteAccess(supabase, user.id);
-  if (!access.allowed) {
+  if (!access.allowed || !access.business) {
     return { error: access.error ?? "Account is read-only." };
   }
 
@@ -76,7 +76,7 @@ export async function updateShopSettingsAction(
   }
 
   const access = await checkBusinessWriteAccess(supabase, user.id);
-  if (!access.allowed) {
+  if (!access.allowed || !access.business) {
     return { error: access.error ?? "Account is read-only." };
   }
 
@@ -122,7 +122,8 @@ export async function updateShopSettingsAction(
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/hours");
   revalidatePath("/dashboard/services");
+  revalidatePath(`/book/${access.business.slug}`);
   return {
-    success: `Shop settings updated! New-booking emails will go to ${finalNotificationEmail}.`,
+    success: `Shop settings updated! Currency: ${safeCurrency} • New-booking emails: ${finalNotificationEmail}.`,
   };
 }

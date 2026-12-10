@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 import { DAY_NAMES, type Business, type WorkingHour } from "@/types/database";
 import { SUPPORTED_CURRENCIES, toTimeInputValue } from "@/lib/format";
@@ -51,6 +51,16 @@ export function HoursAndSettingsForm({
   });
 
   const effectiveEmail = getEffectiveNotificationEmail(business);
+
+  const [shopName, setShopName] = useState(business.name);
+  const [currency, setCurrency] = useState(business.currency || "USD");
+  const [notificationEmail, setNotificationEmail] = useState(effectiveEmail);
+
+  useEffect(() => {
+    setShopName(business.name);
+    setCurrency(business.currency || "USD");
+    setNotificationEmail(getEffectiveNotificationEmail(business));
+  }, [business.name, business.currency, business.notification_email, business.owner_email]);
 
   return (
     <div className="space-y-6">
@@ -206,7 +216,8 @@ export function HoursAndSettingsForm({
                 type="text"
                 required
                 disabled={isReadOnly}
-                defaultValue={business.name}
+                value={shopName}
+                onChange={(e) => setShopName(e.target.value)}
                 className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 disabled:opacity-50"
               />
             </div>
@@ -222,7 +233,8 @@ export function HoursAndSettingsForm({
                 id="shop-currency"
                 name="currency"
                 disabled={isReadOnly}
-                defaultValue={business.currency}
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
                 className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm bg-white text-stone-900 disabled:opacity-50"
               >
                 {SUPPORTED_CURRENCIES.map((c) => (
@@ -249,7 +261,8 @@ export function HoursAndSettingsForm({
               name="notificationEmail"
               type="email"
               disabled={isReadOnly}
-              defaultValue={effectiveEmail}
+              value={notificationEmail}
+              onChange={(e) => setNotificationEmail(e.target.value)}
               placeholder={business.owner_email || "shop@example.com"}
               className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:opacity-50"
             />
