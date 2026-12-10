@@ -1,0 +1,140 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  CalendarCheck,
+  Check,
+  Clock,
+  Copy,
+  ExternalLink,
+  LogOut,
+  PawPrint,
+  Scissors,
+  Users,
+} from "lucide-react";
+import { logoutAction } from "@/app/auth/actions";
+
+type DashboardNavProps = {
+  businessName: string;
+  businessSlug: string;
+};
+
+const navItems = [
+  { href: "/dashboard", label: "Today", icon: CalendarCheck },
+  { href: "/dashboard/services", label: "Services", icon: Scissors },
+  { href: "/dashboard/hours", label: "Working Hours", icon: Clock },
+  { href: "/dashboard/customers", label: "Customers & Pets", icon: Users },
+];
+
+export function DashboardNav({ businessName, businessSlug }: DashboardNavProps) {
+  const pathname = usePathname();
+  const [copied, setCopied] = useState(false);
+
+  const bookingPath = `/book/${businessSlug}`;
+
+  async function handleCopyLink() {
+    const fullUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}${bookingPath}`
+        : bookingPath;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard may be blocked in some contexts; user can still click Open Link
+    }
+  }
+
+  return (
+    <header className="border-b border-stone-200/80 bg-white sticky top-0 z-10">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6">
+        <div className="h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href="/dashboard"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white"
+            >
+              <PawPrint className="h-5 w-5" />
+            </Link>
+            <div className="min-w-0">
+              <div className="font-bold text-stone-900 truncate leading-tight">
+                {businessName}
+              </div>
+              <div className="text-xs text-stone-500">Paw&amp;Book</div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer"
+              title="Copy your public booking link"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="text-emerald-700">Copied!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Copy booking link</span>
+                </>
+              )}
+            </button>
+
+            <Link
+              href={bookingPath}
+              target="_blank"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-xs font-semibold text-teal-800 transition"
+            >
+              <span>Booking page</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition cursor-pointer"
+                title="Log out"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Log out</span>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        {/* Sub navigation tabs */}
+        <nav className="flex items-center gap-1 overflow-x-auto pb-2 -mb-px">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive =
+              item.href === "/dashboard"
+                ? pathname === "/dashboard"
+                : pathname.startsWith(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition ${
+                  isActive
+                    ? "bg-teal-50 text-teal-800 font-semibold"
+                    : "text-stone-600 hover:text-stone-900 hover:bg-stone-100"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </header>
+  );
+}

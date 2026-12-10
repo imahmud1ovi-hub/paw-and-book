@@ -1,0 +1,152 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+
+export type ServiceActionState = {
+  error?: string;
+  success?: string;
+};
+
+export async function createServiceAction(
+  _prevState: ServiceActionState,
+  formData: FormData
+): Promise<ServiceActionState> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Please log in again." };
+  }
+
+  const name = String(formData.get("name") ?? "").trim();
+  const price = Number(formData.get("price"));
+  const durationMinutes = Number(formData.get("durationMinutes"));
+
+  if (!name) {
+    return { error: "Please enter a service name." };
+  }
+  if (!Number.isFinite(price) || price < 0) {
+    return { error: "Please enter a valid price (0 or higher)." };
+  }
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 480) {
+    return { error: "Duration must be between 15 and 480 minutes." };
+  }
+
+  const { error } = await supabase.from("services").insert({
+    business_id: user.id,
+    name,
+    price,
+    duration_minutes: durationMinutes,
+    is_active: true,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/dashboard/services");
+  return { success: `Added "${name}".` };
+}
+
+export async function updateServiceAction(
+  _prevState: ServiceActionState,
+  formData: FormData
+): Promise<ServiceActionState> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Please log in again." };
+  }
+
+  const id = String(formData.get("id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const price = Number(formData.get("price"));
+  const durationMinutes = Number(formData.get("durationMinutes"));
+
+  if (!id || !name) {
+    return { error: "Service name is required." };
+  }
+  if (!Number.isFinite(price) || price < 0) {
+    return { error: "Please enter a valid price." };
+  }
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 480) {
+    return { error: "Duration must be between 15 and 480 minutes." };
+  }
+
+  const { error } = await supabase
+    .from("services")
+    .update({
+      name,
+      price,
+      duration_minutes: durationMinutes,
+    })
+    .eq("id", id)
+    .eq("business_id", user.id);
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/dashboard/services");
+  return { success: `Updated "${name}".` };
+}
+
+export async function toggleServiceActiveAction(id: string, nextActive: boolean) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return;
+
+  await supabase
+    .from("services")
+    .update({ is_active: nextActive })
+    .eq("id", id)
+    .eq("business_id", user.id);
+
+  revalidatePath("/dashboard/services");
+}
+
+export async function deleteServiceAction(id: string): Promise<ServiceActionState> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Please log in again." };
+  }
+
+  const { error } = await supabase
+    .from("services")
+    .delete()
+    .eq("id", id)
+    .eq("business_id", user.id);
+
+  if (error) {
+    // If bookings reference this service, hide it instead of breaking history
+    if (error.code === "23503") {
+      await supabase
+        .from("services")
+        .update({ is_active: false })
+        .eq("id", id)
+        .eq("business_id", user.id);
+      revalidatePath("/dashboard/services");
+      return {
+        success:
+          "This service already has bookings, so it was hidden from your booking page instead of deleted.",
+      };
+    }
+    return { error: error.message };
+  }
+
+  revalidatePath("/dashboard/services");
+  return { success: "Service deleted." };
+}
