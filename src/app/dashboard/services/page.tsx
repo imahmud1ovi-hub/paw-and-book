@@ -1,5 +1,6 @@
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { evaluateBusinessAccess } from "@/lib/subscription";
 import type { Business, Service } from "@/types/database";
 import { ServicesManager } from "./services-manager";
 
@@ -27,10 +28,16 @@ export default async function ServicesPage() {
       .returns<Service[]>(),
   ]);
 
+  const isReadOnly = business
+    ? evaluateBusinessAccess(business).isReadOnly
+    : false;
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-stone-900">Services &amp; Prices</h1>
+        <h1 className="text-2xl font-bold text-stone-900">
+          Services &amp; Prices
+        </h1>
         <p className="mt-1 text-sm text-stone-600">
           Add the grooming or pet sitting services customers can book online.
         </p>
@@ -39,6 +46,7 @@ export default async function ServicesPage() {
       <ServicesManager
         services={services ?? []}
         currency={business?.currency ?? "USD"}
+        isReadOnly={isReadOnly}
       />
     </div>
   );

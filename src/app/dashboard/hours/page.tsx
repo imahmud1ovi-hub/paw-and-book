@@ -1,5 +1,6 @@
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { evaluateBusinessAccess } from "@/lib/subscription";
 import type { Business, WorkingHour } from "@/types/database";
 import { HoursAndSettingsForm } from "./hours-form";
 
@@ -29,16 +30,25 @@ export default async function WorkingHoursPage() {
 
   if (!business) return null;
 
+  const isReadOnly = evaluateBusinessAccess(business).isReadOnly;
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-stone-900">Working Hours</h1>
+        <h1 className="text-2xl font-bold text-stone-900">
+          Working Hours &amp; Settings
+        </h1>
         <p className="mt-1 text-sm text-stone-600">
-          Set when your shop is open so customers can book available times.
+          Set when your shop is open, pick your currency, and choose which email
+          receives new-booking alerts.
         </p>
       </div>
 
-      <HoursAndSettingsForm business={business} hours={hours ?? []} />
+      <HoursAndSettingsForm
+        business={business}
+        hours={hours ?? []}
+        isReadOnly={isReadOnly}
+      />
     </div>
   );
 }

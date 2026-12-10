@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { SetupNotice } from "@/components/setup-notice";
 import { LoginForm } from "./login-form";
@@ -9,5 +10,9 @@ export default function LoginPage() {
     return <SetupNotice />;
   }
 
-  return <LoginForm />;
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
 }

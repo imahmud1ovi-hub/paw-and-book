@@ -8,27 +8,37 @@ import {
   Check,
   Clock,
   Copy,
+  CreditCard,
   ExternalLink,
   LogOut,
   PawPrint,
   Scissors,
   Users,
 } from "lucide-react";
+import type { AccessSummary } from "@/lib/subscription";
 import { logoutAction } from "@/app/auth/actions";
 
 type DashboardNavProps = {
   businessName: string;
   businessSlug: string;
+  access: AccessSummary;
+  unreadCount: number;
 };
 
 const navItems = [
   { href: "/dashboard", label: "Today", icon: CalendarCheck },
   { href: "/dashboard/services", label: "Services", icon: Scissors },
-  { href: "/dashboard/hours", label: "Working Hours", icon: Clock },
+  { href: "/dashboard/hours", label: "Hours & Settings", icon: Clock },
   { href: "/dashboard/customers", label: "Customers & Pets", icon: Users },
+  { href: "/billing", label: "Billing", icon: CreditCard },
 ];
 
-export function DashboardNav({ businessName, businessSlug }: DashboardNavProps) {
+export function DashboardNav({
+  businessName,
+  businessSlug,
+  access,
+  unreadCount,
+}: DashboardNavProps) {
   const pathname = usePathname();
   const [copied, setCopied] = useState(false);
 
@@ -44,14 +54,14 @@ export function DashboardNav({ businessName, businessSlug }: DashboardNavProps) 
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard may be blocked in some contexts; user can still click Open Link
+      // Clipboard may be blocked
     }
   }
 
   return (
     <header className="border-b border-stone-200/80 bg-white sticky top-0 z-10">
       <div className="max-w-5xl mx-auto px-4 sm:px-6">
-        <div className="h-16 flex items-center justify-between gap-3">
+        <div className="min-h-16 py-2 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/dashboard"
@@ -67,7 +77,48 @@ export function DashboardNav({ businessName, businessSlug }: DashboardNavProps) 
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Trial / Subscription badge + Subscribe button */}
+            {access.effectiveStatus === "trial" && (
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                <span>
+                  Trial: {access.trialDaysLeft}{" "}
+                  {access.trialDaysLeft === 1 ? "day" : "days"} left
+                </span>
+                <Link
+                  href="/billing"
+                  className="ml-1 rounded-md bg-amber-600 hover:bg-amber-700 px-2 py-0.5 text-[11px] font-bold text-white transition"
+                >
+                  Subscribe
+                </Link>
+              </div>
+            )}
+
+            {access.effectiveStatus === "active" && (
+              <Link
+                href="/billing"
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800"
+              >
+                Pro Active
+              </Link>
+            )}
+
+            {access.isReadOnly && (
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800">
+                <span>
+                  {access.effectiveStatus === "suspended"
+                    ? "Suspended"
+                    : "Trial ended"}
+                </span>
+                <Link
+                  href="/billing"
+                  className="ml-1 rounded-md bg-rose-600 hover:bg-rose-700 px-2 py-0.5 text-[11px] font-bold text-white transition"
+                >
+                  Subscribe
+                </Link>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={handleCopyLink}
@@ -130,6 +181,11 @@ export function DashboardNav({ businessName, businessSlug }: DashboardNavProps) 
               >
                 <Icon className="h-4 w-4" />
                 {item.label}
+                {item.href === "/dashboard" && unreadCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-teal-600 text-white text-[10px] font-bold">
+                    {unreadCount}
+                  </span>
+                )}
               </Link>
             );
           })}

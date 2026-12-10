@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildWhatsAppUrl,
   computeAvailableSlots,
   formatPrice,
   formatTime12h,
+  isValidEmail,
+  isValidInternationalPhone,
+  phoneToWhatsAppDigits,
   slugifyBusinessName,
 } from "./format.ts";
 
@@ -15,7 +19,6 @@ test("computeAvailableSlots hides overlapping bookings and respects closing time
     bookedSlots: [{ start_time: "10:00:00", end_time: "11:00:00" }],
   });
 
-  // 09:00-10:00 is free; 09:30-10:30, 10:00-11:00, 10:30-11:30 overlap 10:00-11:00; 11:00-12:00 is free
   assert.deepEqual(slots, ["09:00", "11:00"]);
 });
 
@@ -44,4 +47,34 @@ test("formatTime12h converts 24h strings cleanly", () => {
 test("slugifyBusinessName creates clean URL slugs", () => {
   assert.equal(slugifyBusinessName("Happy Paws & Grooming!"), "happy-paws-grooming");
   assert.equal(slugifyBusinessName("   "), "my-pet-shop");
+});
+
+test("isValidInternationalPhone accepts international numbers and rejects invalid ones", () => {
+  assert.equal(isValidInternationalPhone("+351 912 345 678"), true);
+  assert.equal(isValidInternationalPhone("+1 (555) 010-2030"), true);
+  assert.equal(isValidInternationalPhone("+8801700000001"), true);
+  assert.equal(isValidInternationalPhone("912345678"), false); // missing +
+  assert.equal(isValidInternationalPhone("+123"), false); // too short
+  assert.equal(isValidInternationalPhone("+351 abc def"), false); // letters
+  assert.equal(isValidInternationalPhone(""), false);
+});
+
+test("buildWhatsAppUrl strips +, spaces, dashes, and parentheses", () => {
+  assert.equal(phoneToWhatsAppDigits("+351 912-345 (678)"), "351912345678");
+  assert.equal(
+    buildWhatsAppUrl("+351 912 345 678"),
+    "https://wa.me/351912345678"
+  );
+  assert.equal(buildWhatsAppUrl(""), "");
+});
+
+test("isValidEmail allows Gmail, Outlook/Hotmail, Yahoo, iCloud, and custom domains", () => {
+  assert.equal(isValidEmail("owner@gmail.com"), true);
+  assert.equal(isValidEmail("shop@hotmail.com"), true);
+  assert.equal(isValidEmail("groomer@outlook.com"), true);
+  assert.equal(isValidEmail("pets@yahoo.com"), true);
+  assert.equal(isValidEmail("care@icloud.com"), true);
+  assert.equal(isValidEmail("bookings@happypaws.pt"), true);
+  assert.equal(isValidEmail("not-an-email"), false);
+  assert.equal(isValidEmail("missing@domain"), false);
 });

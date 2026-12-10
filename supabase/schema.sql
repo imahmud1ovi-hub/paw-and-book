@@ -1,6 +1,7 @@
 -- ============================================================================
--- Paw&Book MVP — Supabase PostgreSQL Schema & Row Level Security (RLS)
--- Paste this entire file into Supabase Dashboard -> SQL Editor and click Run.
+-- Paw&Book v1.2 — Supabase PostgreSQL Schema & Row Level Security (RLS)
+-- For fresh databases: paste into Supabase SQL Editor and click Run.
+-- For existing MVP databases: run supabase/migrations/20261210_v1_1_v1_2.sql instead.
 -- ============================================================================
 
 create extension if not exists pgcrypto;
@@ -11,6 +12,16 @@ create table if not exists public.businesses (
   name text not null,
   slug text not null unique,
   currency text not null default 'USD',
+  owner_email text not null default '',
+  notification_email text not null default '',
+  trial_started_at timestamptz not null default now(),
+  trial_ends_at timestamptz not null default (now() + interval '50 days'),
+  subscription_status text not null default 'trial'
+    check (subscription_status in ('trial', 'active', 'past_due', 'expired', 'suspended')),
+  paddle_customer_id text,
+  max_bookings_per_month integer not null default 500 check (max_bookings_per_month > 0),
+  max_services integer not null default 50 check (max_services > 0),
+  max_customers integer not null default 1000 check (max_customers > 0),
   created_at timestamptz not null default now()
 );
 
@@ -40,11 +51,13 @@ create table if not exists public.working_hours (
 
 create index if not exists idx_working_hours_business_id on public.working_hours(business_id);
 
--- 4. Customer + Pet records (sample/fake data only during dev & testing)
+-- 4. Customer + Pet records (PRIVATE — visible only to owning shop)
 create table if not exists public.customers (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id) on delete cascade,
   owner_name text not null,
+  phone text not null default '',
+  address text not null default '',
   contact_note text not null default '',
   pet_name text not null,
   vaccine_info text not null default '',
@@ -55,7 +68,7 @@ create table if not exists public.customers (
 
 create index if not exists idx_customers_business_id on public.customers(business_id);
 
--- 5. Bookings (manual paid / unpaid tracking — no payment gateway yet)
+-- 5. Bookings (PRIVATE — visible only to owning shop; manual paid/unpaid tracking)
 create table if not exists public.bookings (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id) on delete cascade,
@@ -65,25 +78,29 @@ create table if not exists public.bookings (
   start_time time not null,
   end_time time not null,
   price_at_booking numeric(10, 2) not null check (price_at_booking >= 0),
+  phone text not null default '',
+  address text not null default '',
   status text not null default 'confirmed' check (status in ('confirmed', 'completed', 'cancelled')),
   payment_status text not null default 'unpaid' check (payment_status in ('unpaid', 'paid')),
+  is_seen boolean not null default false,
   created_at timestamptz not null default now()
 );
 
 create index if not exists idx_bookings_business_date on public.bookings(business_id, booking_date);
+create index if not exists idx_bookings_business_created on public.bookings(business_id, created_at desc);
 
 -- ============================================================================
 -- Table Grants (RLS policies below still enforce per-business access)
 -- ============================================================================
 grant usage on schema public to anon, authenticated;
-grant select on public.businesses, public.services, public.working_hours to anon;
-grant select, insert, update, delete on
-  public.businesses,
-  public.services,
-  public.working_hours,
-  public.customers,
-  public.bookings
-to authenticated;
+grant select on table public.businesses to anon;
+grant select on table public.services to anon;
+grant select on table public.working_hours to anon;
+grant select, insert, update, delete on table public.businesses to authenticated;
+grant select, insert, update, delete on table public.services to authenticated;
+grant select, insert, update, delete on table public.working_hours to authenticated;
+grant select, insert, update, delete on table public.customers to authenticated;
+grant select, insert, update, delete on table public.bookings to authenticated;
 
 -- ============================================================================
 -- Enable Row Level Security (RLS) on all tables
@@ -150,10 +167,26 @@ create policy "Owners can manage own bookings"
   with check (auth.uid() = business_id);
 
 -- ============================================================================
--- Safe Public RPC Functions (so public booking pages never leak customer data)
+-- Enable Supabase Realtime for bookings (in-app "New" notifications)
+-- ============================================================================
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'bookings'
+  ) then
+    alter publication supabase_realtime add table public.bookings;
+  end if;
+end $$;
+
+-- ============================================================================
+-- Safe Public RPC Functions (never leak customer names, phones, or addresses)
 -- ============================================================================
 
--- Return only booked time ranges for a shop on a given date (no customer info)
+-- 1. Return only booked time ranges for a shop on a given date (zero customer info)
 create or replace function public.get_booked_slots(
   p_business_id uuid,
   p_booking_date date
@@ -176,13 +209,53 @@ $$;
 
 grant execute on function public.get_booked_slots(uuid, date) to anon, authenticated;
 
--- Create a booking from the public booking page with double-booking protection
+-- 2. Return monthly booking count vs limit for public page check (no customer info)
+create or replace function public.get_monthly_booking_usage(
+  p_business_id uuid,
+  p_for_date date default current_date
+)
+returns table (
+  monthly_count integer,
+  max_bookings_per_month integer
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select
+    (
+      select count(*)::integer
+      from public.bookings b
+      where b.business_id = p_business_id
+        and b.status <> 'cancelled'
+        and b.booking_date >= date_trunc('month', p_for_date)::date
+        and b.booking_date < (date_trunc('month', p_for_date) + interval '1 month')::date
+    ) as monthly_count,
+    bus.max_bookings_per_month
+  from public.businesses bus
+  where bus.id = p_business_id;
+$$;
+
+grant execute on function public.get_monthly_booking_usage(uuid, date) to anon, authenticated;
+
+-- 3. Create a booking from the public booking page with:
+--    - phone validation
+--    - paused/expired trial enforcement
+--    - monthly booking limit enforcement (default 500/month)
+--    - double-booking protection
+--    - phone + address saved to BOTH customers and bookings
+drop function if exists public.create_public_booking(
+  text, uuid, date, time, text, text, text, text, text, text
+);
+
 create or replace function public.create_public_booking(
   p_business_slug text,
   p_service_id uuid,
   p_booking_date date,
   p_start_time time,
   p_owner_name text,
+  p_phone text,
+  p_address text,
   p_contact_note text,
   p_pet_name text,
   p_vaccine_info text,
@@ -209,12 +282,21 @@ declare
   v_day_of_week smallint;
   v_customer_id uuid;
   v_booking_id uuid;
+  v_clean_phone text;
+  v_phone_digits text;
+  v_monthly_count integer;
 begin
   if trim(coalesce(p_owner_name, '')) = '' or trim(coalesce(p_pet_name, '')) = '' then
     raise exception 'Owner name and pet name are required.';
   end if;
 
-  -- Lock business row so concurrent bookings for the same slot don't race
+  v_clean_phone := trim(coalesce(p_phone, ''));
+  v_phone_digits := regexp_replace(v_clean_phone, '[^0-9]', '', 'g');
+  if v_clean_phone = '' or left(v_clean_phone, 1) <> '+' or length(v_phone_digits) < 7 or length(v_phone_digits) > 15 then
+    raise exception 'Please enter a valid international phone number (e.g. +351 912 345 678).';
+  end if;
+
+  -- Lock business row so concurrent bookings for the same slot or monthly cap don't race
   select * into v_business
   from public.businesses
   where slug = p_business_slug
@@ -222,6 +304,24 @@ begin
 
   if not found then
     raise exception 'Business not found.';
+  end if;
+
+  -- Enforce subscription / 50-day free trial status
+  if v_business.subscription_status in ('suspended', 'expired', 'past_due')
+     or (v_business.subscription_status = 'trial' and now() >= v_business.trial_ends_at) then
+    raise exception 'This shop is paused and cannot accept new bookings right now.';
+  end if;
+
+  -- Enforce monthly booking limit (calendar month, default 500)
+  select count(*)::integer into v_monthly_count
+  from public.bookings b
+  where b.business_id = v_business.id
+    and b.status <> 'cancelled'
+    and b.booking_date >= date_trunc('month', p_booking_date)::date
+    and b.booking_date < (date_trunc('month', p_booking_date) + interval '1 month')::date;
+
+  if v_monthly_count >= v_business.max_bookings_per_month then
+    raise exception 'You''ve reached % bookings this month — contact Paw&Book to increase your limit.', v_business.max_bookings_per_month;
   end if;
 
   select * into v_service
@@ -266,6 +366,8 @@ begin
   insert into public.customers (
     business_id,
     owner_name,
+    phone,
+    address,
     contact_note,
     pet_name,
     vaccine_info,
@@ -275,6 +377,8 @@ begin
   values (
     v_business.id,
     trim(p_owner_name),
+    v_clean_phone,
+    trim(coalesce(p_address, '')),
     trim(coalesce(p_contact_note, '')),
     trim(p_pet_name),
     trim(coalesce(p_vaccine_info, '')),
@@ -291,8 +395,11 @@ begin
     start_time,
     end_time,
     price_at_booking,
+    phone,
+    address,
     status,
-    payment_status
+    payment_status,
+    is_seen
   )
   values (
     v_business.id,
@@ -302,8 +409,11 @@ begin
     p_start_time,
     v_end_time,
     v_service.price,
+    v_clean_phone,
+    trim(coalesce(p_address, '')),
     'confirmed',
-    'unpaid'
+    'unpaid',
+    false
   )
   returning id into v_booking_id;
 
@@ -319,5 +429,5 @@ end;
 $$;
 
 grant execute on function public.create_public_booking(
-  text, uuid, date, time, text, text, text, text, text, text
+  text, uuid, date, time, text, text, text, text, text, text, text, text
 ) to anon, authenticated;

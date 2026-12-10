@@ -1,10 +1,16 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { Business } from "@/types/database";
 import { slugifyBusinessName } from "@/lib/format";
+import {
+  DEFAULT_MONTHLY_BOOKING_LIMIT,
+  TRIAL_DURATION_DAYS,
+  evaluateBusinessAccess,
+} from "@/lib/subscription";
 
 /**
- * Ensures the logged-in user has a `businesses` profile and 7 default `working_hours` rows.
- * Safe to call multiple times (idempotent).
+ * Ensures the logged-in user has a `businesses` profile (with 50-day free trial,
+ * owner_email, default notification_email, and 500/mo limit) plus 7 default
+ * `working_hours` rows. Safe to call multiple times (idempotent).
  */
 export async function ensureBusinessProfile(
   supabase: SupabaseClient,
@@ -18,6 +24,20 @@ export async function ensureBusinessProfile(
     .maybeSingle<Business>();
 
   if (existing) {
+    // Backfill owner_email / notification_email for pre-v1.1 shops if blank
+    const userEmail = (user.email ?? "").trim();
+    if (userEmail && (!existing.owner_email || !existing.notification_email)) {
+      const updates: Partial<Business> = {};
+      if (!existing.owner_email) updates.owner_email = userEmail;
+      if (!existing.notification_email) updates.notification_email = userEmail;
+      const { data: updated } = await supabase
+        .from("businesses")
+        .update(updates)
+        .eq("id", user.id)
+        .select("*")
+        .maybeSingle<Business>();
+      return updated ?? { ...existing, ...updates };
+    }
     return existing;
   }
 
@@ -30,8 +50,12 @@ export async function ensureBusinessProfile(
 
   const baseSlug = slugifyBusinessName(rawName);
   const suffix = user.id.slice(0, 6);
+  const now = new Date();
+  const trialEnds = new Date(
+    now.getTime() + TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000
+  );
+  const userEmail = (user.email ?? "").trim();
 
-  // Try the clean slug first; fall back to slug + short suffix if already taken
   let created: Business | null = null;
 
   for (const candidateSlug of [baseSlug, `${baseSlug}-${suffix}`]) {
@@ -42,6 +66,14 @@ export async function ensureBusinessProfile(
         name: rawName,
         slug: candidateSlug,
         currency: "USD",
+        owner_email: userEmail,
+        notification_email: userEmail,
+        trial_started_at: now.toISOString(),
+        trial_ends_at: trialEnds.toISOString(),
+        subscription_status: "trial",
+        max_bookings_per_month: DEFAULT_MONTHLY_BOOKING_LIMIT,
+        max_services: 50,
+        max_customers: 1000,
       })
       .select("*")
       .single<Business>();
@@ -51,7 +83,6 @@ export async function ensureBusinessProfile(
       break;
     }
 
-    // If a race condition already inserted the business, fetch it
     if (error?.code === "23505" && error.message.includes("businesses_pkey")) {
       const { data: fetched } = await supabase
         .from("businesses")
@@ -67,8 +98,6 @@ export async function ensureBusinessProfile(
     return null;
   }
 
-  // Create default working hours for all 7 days (Sunday=0 .. Saturday=6)
-  // Default: 9:00 AM - 6:00 PM open Sat-Thu, Friday closed (easy to change anytime)
   const defaultHours = Array.from({ length: 7 }, (_, day) => ({
     business_id: created.id,
     day_of_week: day,
@@ -82,4 +111,36 @@ export async function ensureBusinessProfile(
     .upsert(defaultHours, { onConflict: "business_id,day_of_week" });
 
   return created;
+}
+
+/**
+ * Server-side guard for dashboard mutations: blocks writes if trial expired or shop suspended.
+ */
+export async function checkBusinessWriteAccess(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{ allowed: boolean; business: Business | null; error?: string }> {
+  const { data: business } = await supabase
+    .from("businesses")
+    .select("*")
+    .eq("id", userId)
+    .maybeSingle<Business>();
+
+  if (!business) {
+    return { allowed: false, business: null, error: "Business profile not found." };
+  }
+
+  const access = evaluateBusinessAccess(business);
+  if (access.isReadOnly) {
+    return {
+      allowed: false,
+      business,
+      error:
+        access.effectiveStatus === "suspended"
+          ? "Your shop is currently suspended (read-only). Contact Paw&Book support."
+          : "Your 50-day free trial has ended (read-only mode). Subscribe on /billing to make changes.",
+    };
+  }
+
+  return { allowed: true, business };
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkBusinessWriteAccess } from "@/lib/business";
 
 export type ServiceActionState = {
   error?: string;
@@ -21,6 +22,23 @@ export async function createServiceAction(
     return { error: "Please log in again." };
   }
 
+  const access = await checkBusinessWriteAccess(supabase, user.id);
+  if (!access.allowed || !access.business) {
+    return { error: access.error ?? "Account is read-only." };
+  }
+
+  const maxServices = access.business.max_services ?? 50;
+  const { count } = await supabase
+    .from("services")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", user.id);
+
+  if ((count ?? 0) >= maxServices) {
+    return {
+      error: `You've reached your limit of ${maxServices} services — contact Paw&Book to increase your limit.`,
+    };
+  }
+
   const name = String(formData.get("name") ?? "").trim();
   const price = Number(formData.get("price"));
   const durationMinutes = Number(formData.get("durationMinutes"));
@@ -31,7 +49,11 @@ export async function createServiceAction(
   if (!Number.isFinite(price) || price < 0) {
     return { error: "Please enter a valid price (0 or higher)." };
   }
-  if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 480) {
+  if (
+    !Number.isInteger(durationMinutes) ||
+    durationMinutes < 15 ||
+    durationMinutes > 480
+  ) {
     return { error: "Duration must be between 15 and 480 minutes." };
   }
 
@@ -64,6 +86,11 @@ export async function updateServiceAction(
     return { error: "Please log in again." };
   }
 
+  const access = await checkBusinessWriteAccess(supabase, user.id);
+  if (!access.allowed) {
+    return { error: access.error ?? "Account is read-only." };
+  }
+
   const id = String(formData.get("id") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   const price = Number(formData.get("price"));
@@ -75,7 +102,11 @@ export async function updateServiceAction(
   if (!Number.isFinite(price) || price < 0) {
     return { error: "Please enter a valid price." };
   }
-  if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 480) {
+  if (
+    !Number.isInteger(durationMinutes) ||
+    durationMinutes < 15 ||
+    durationMinutes > 480
+  ) {
     return { error: "Duration must be between 15 and 480 minutes." };
   }
 
@@ -97,13 +128,19 @@ export async function updateServiceAction(
   return { success: `Updated "${name}".` };
 }
 
-export async function toggleServiceActiveAction(id: string, nextActive: boolean) {
+export async function toggleServiceActiveAction(
+  id: string,
+  nextActive: boolean
+) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) return;
+
+  const access = await checkBusinessWriteAccess(supabase, user.id);
+  if (!access.allowed) return;
 
   await supabase
     .from("services")
@@ -114,7 +151,9 @@ export async function toggleServiceActiveAction(id: string, nextActive: boolean)
   revalidatePath("/dashboard/services");
 }
 
-export async function deleteServiceAction(id: string): Promise<ServiceActionState> {
+export async function deleteServiceAction(
+  id: string
+): Promise<ServiceActionState> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -124,6 +163,11 @@ export async function deleteServiceAction(id: string): Promise<ServiceActionStat
     return { error: "Please log in again." };
   }
 
+  const access = await checkBusinessWriteAccess(supabase, user.id);
+  if (!access.allowed) {
+    return { error: access.error ?? "Account is read-only." };
+  }
+
   const { error } = await supabase
     .from("services")
     .delete()
@@ -131,7 +175,6 @@ export async function deleteServiceAction(id: string): Promise<ServiceActionStat
     .eq("business_id", user.id);
 
   if (error) {
-    // If bookings reference this service, hide it instead of breaking history
     if (error.code === "23503") {
       await supabase
         .from("services")

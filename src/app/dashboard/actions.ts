@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkBusinessWriteAccess } from "@/lib/business";
 
 export async function toggleBookingPaymentAction(
   bookingId: string,
@@ -14,9 +15,12 @@ export async function toggleBookingPaymentAction(
 
   if (!user) return;
 
+  const access = await checkBusinessWriteAccess(supabase, user.id);
+  if (!access.allowed) return;
+
   await supabase
     .from("bookings")
-    .update({ payment_status: nextPaymentStatus })
+    .update({ payment_status: nextPaymentStatus, is_seen: true })
     .eq("id", bookingId)
     .eq("business_id", user.id);
 
@@ -34,11 +38,49 @@ export async function updateBookingStatusAction(
 
   if (!user) return;
 
+  const access = await checkBusinessWriteAccess(supabase, user.id);
+  if (!access.allowed) return;
+
   await supabase
     .from("bookings")
-    .update({ status: nextStatus })
+    .update({ status: nextStatus, is_seen: true })
     .eq("id", bookingId)
     .eq("business_id", user.id);
+
+  revalidatePath("/dashboard");
+}
+
+export async function markBookingSeenAction(bookingId: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return;
+
+  await supabase
+    .from("bookings")
+    .update({ is_seen: true })
+    .eq("id", bookingId)
+    .eq("business_id", user.id)
+    .eq("is_seen", false);
+
+  revalidatePath("/dashboard");
+}
+
+export async function markAllBookingsSeenAction() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return;
+
+  await supabase
+    .from("bookings")
+    .update({ is_seen: true })
+    .eq("business_id", user.id)
+    .eq("is_seen", false);
 
   revalidatePath("/dashboard");
 }

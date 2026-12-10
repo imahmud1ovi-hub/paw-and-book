@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { BookedSlotRange } from "@/lib/format";
+import {
+  isValidInternationalPhone,
+  type BookedSlotRange,
+} from "@/lib/format";
 
 export type BookingConfirmation = {
   bookingId: string;
@@ -13,6 +16,8 @@ export type BookingConfirmation = {
   startTime: string;
   endTime: string;
   ownerName: string;
+  phone: string;
+  address: string;
   petName: string;
 };
 
@@ -24,22 +29,47 @@ export type PublicBookingState = {
 export async function fetchBookedSlotsAction(
   businessId: string,
   bookingDate: string
-): Promise<{ slots: BookedSlotRange[]; error?: string }> {
+): Promise<{
+  slots: BookedSlotRange[];
+  monthlyCount?: number;
+  maxBookingsPerMonth?: number;
+  error?: string;
+}> {
   if (!businessId || !bookingDate) {
     return { slots: [] };
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_booked_slots", {
-    p_business_id: businessId,
-    p_booking_date: bookingDate,
-  });
+  const [slotsRes, usageRes] = await Promise.all([
+    supabase.rpc("get_booked_slots", {
+      p_business_id: businessId,
+      p_booking_date: bookingDate,
+    }),
+    supabase.rpc("get_monthly_booking_usage", {
+      p_business_id: businessId,
+      p_for_date: bookingDate,
+    }),
+  ]);
 
-  if (error) {
-    return { slots: [], error: error.message };
+  if (slotsRes.error) {
+    return { slots: [], error: slotsRes.error.message };
   }
 
-  return { slots: (data ?? []) as BookedSlotRange[] };
+  const usageRow = Array.isArray(usageRes.data)
+    ? usageRes.data[0]
+    : usageRes.data;
+
+  return {
+    slots: (slotsRes.data ?? []) as BookedSlotRange[],
+    monthlyCount:
+      typeof usageRow?.monthly_count === "number"
+        ? usageRow.monthly_count
+        : undefined,
+    maxBookingsPerMonth:
+      typeof usageRow?.max_bookings_per_month === "number"
+        ? usageRow.max_bookings_per_month
+        : undefined,
+  };
 }
 
 export async function submitPublicBookingAction(
@@ -51,6 +81,8 @@ export async function submitPublicBookingAction(
   const bookingDate = String(formData.get("bookingDate") ?? "").trim();
   const startTime = String(formData.get("startTime") ?? "").trim();
   const ownerName = String(formData.get("ownerName") ?? "").trim();
+  const phone = String(formData.get("phone") ?? "").trim();
+  const address = String(formData.get("address") ?? "").trim();
   const contactNote = String(formData.get("contactNote") ?? "").trim();
   const petName = String(formData.get("petName") ?? "").trim();
   const vaccineInfo = String(formData.get("vaccineInfo") ?? "").trim();
@@ -66,6 +98,12 @@ export async function submitPublicBookingAction(
   if (!ownerName || !petName) {
     return { error: "Please enter your name and your pet's name." };
   }
+  if (!isValidInternationalPhone(phone)) {
+    return {
+      error:
+        "Please enter a valid international phone number (e.g. +351 912 345 678).",
+    };
+  }
 
   const supabase = await createClient();
 
@@ -75,6 +113,8 @@ export async function submitPublicBookingAction(
     p_booking_date: bookingDate,
     p_start_time: startTime,
     p_owner_name: ownerName,
+    p_phone: phone,
+    p_address: address,
     p_contact_note: contactNote,
     p_pet_name: petName,
     p_vaccine_info: vaccineInfo,
@@ -104,6 +144,8 @@ export async function submitPublicBookingAction(
       startTime: row.start_time,
       endTime: row.end_time,
       ownerName,
+      phone,
+      address,
       petName,
     },
   };

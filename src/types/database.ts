@@ -1,8 +1,24 @@
+export type SubscriptionStatus =
+  | "trial"
+  | "active"
+  | "past_due"
+  | "expired"
+  | "suspended";
+
 export type Business = {
   id: string;
   name: string;
   slug: string;
   currency: string;
+  owner_email: string;
+  notification_email: string;
+  trial_started_at: string;
+  trial_ends_at: string;
+  subscription_status: SubscriptionStatus;
+  paddle_customer_id: string | null;
+  max_bookings_per_month: number;
+  max_services: number;
+  max_customers: number;
   created_at: string;
 };
 
@@ -29,6 +45,8 @@ export type Customer = {
   id: string;
   business_id: string;
   owner_name: string;
+  phone: string;
+  address: string;
   contact_note: string;
   pet_name: string;
   vaccine_info: string;
@@ -46,8 +64,11 @@ export type Booking = {
   start_time: string; // "HH:MM:SS"
   end_time: string; // "HH:MM:SS"
   price_at_booking: number;
+  phone: string;
+  address: string;
   status: "confirmed" | "completed" | "cancelled";
   payment_status: "unpaid" | "paid";
+  is_seen: boolean;
   created_at: string;
 };
 
@@ -55,7 +76,15 @@ export type BookingWithDetails = Booking & {
   service: Pick<Service, "id" | "name" | "duration_minutes"> | null;
   customer: Pick<
     Customer,
-    "id" | "owner_name" | "contact_note" | "pet_name" | "vaccine_info" | "allergies" | "notes"
+    | "id"
+    | "owner_name"
+    | "phone"
+    | "address"
+    | "contact_note"
+    | "pet_name"
+    | "vaccine_info"
+    | "allergies"
+    | "notes"
   > | null;
 };
 

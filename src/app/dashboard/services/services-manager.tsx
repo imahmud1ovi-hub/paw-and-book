@@ -19,9 +19,11 @@ const DURATION_OPTIONS = [30, 45, 60, 90, 120, 180, 240];
 export function ServicesManager({
   services,
   currency,
+  isReadOnly,
 }: {
   services: Service[];
   currency: string;
+  isReadOnly: boolean;
 }) {
   const [createState, createFormAction, isCreating] = useActionState(
     createServiceAction,
@@ -50,7 +52,8 @@ export function ServicesManager({
   return (
     <div className="space-y-6">
       {/* Add Service Form */}
-      <section className="bg-white rounded-2xl border border-stone-200/80 p-5 sm:p-6 shadow-xs">
+      {!isReadOnly && (
+        <section className="bg-white rounded-2xl border border-stone-200/80 p-5 sm:p-6 shadow-xs">
         <h2 className="text-base font-bold text-stone-900 flex items-center gap-2">
           <Plus className="h-4 w-4 text-teal-600" />
           Add a new service
@@ -141,7 +144,8 @@ export function ServicesManager({
             </button>
           </div>
         </form>
-      </section>
+        </section>
+      )}
 
       {/* Feedback banner */}
       {feedback?.error && (
@@ -211,50 +215,52 @@ export function ServicesManager({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => handleToggle(service)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50 transition cursor-pointer"
-                        title={
-                          service.is_active
-                            ? "Hide from booking page"
-                            : "Show on booking page"
-                        }
-                      >
-                        {service.is_active ? (
-                          <>
-                            <EyeOff className="h-3.5 w-3.5" />
-                            Hide
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="h-3.5 w-3.5" />
-                            Show
-                          </>
-                        )}
-                      </button>
+                    {!isReadOnly && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleToggle(service)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50 transition cursor-pointer"
+                          title={
+                            service.is_active
+                              ? "Hide from booking page"
+                              : "Show on booking page"
+                          }
+                        >
+                          {service.is_active ? (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" />
+                              Hide
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="h-3.5 w-3.5" />
+                              Show
+                            </>
+                          )}
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(service.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50 transition cursor-pointer"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(service.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50 transition cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </button>
 
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => handleDelete(service)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-50 transition cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleDelete(service)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-50 transition cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </li>

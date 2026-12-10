@@ -2,10 +2,13 @@
 
 import { useActionState, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Calendar,
   CheckCircle2,
   Clock,
+  MapPin,
   PawPrint,
+  Phone,
   Scissors,
   User,
 } from "lucide-react";
@@ -20,6 +23,7 @@ import {
   formatPrice,
   formatTime12h,
   getTodayDateString,
+  isValidInternationalPhone,
   type BookedSlotRange,
 } from "@/lib/format";
 import {
@@ -34,10 +38,12 @@ export function PublicBookingForm({
   business,
   services,
   workingHours,
+  initialMonthlyCount,
 }: {
   business: Business;
   services: Service[];
   workingHours: WorkingHour[];
+  initialMonthlyCount: number;
 }) {
   const today = useMemo(() => getTodayDateString(), []);
   const [selectedServiceId, setSelectedServiceId] = useState<string>(
@@ -48,7 +54,12 @@ export function PublicBookingForm({
   const [bookedSlots, setBookedSlots] = useState<BookedSlotRange[]>([]);
   const [loadingSlots, setLoadingSlots] = useState<boolean>(true);
   const [slotError, setSlotError] = useState<string | null>(null);
-  const [resetKey, setResetKey] = useState(0);
+  const [monthlyCount, setMonthlyCount] = useState<number>(initialMonthlyCount);
+  const [maxBookingsPerMonth, setMaxBookingsPerMonth] = useState<number>(
+    business.max_bookings_per_month ?? 500
+  );
+  const [phoneValue, setPhoneValue] = useState<string>("");
+  const [phoneTouched, setPhoneTouched] = useState<boolean>(false);
 
   const [state, formAction, isSubmitting] = useActionState(
     submitPublicBookingAction,
@@ -61,7 +72,6 @@ export function PublicBookingForm({
   );
 
   const dayOfWeek = useMemo(() => {
-    // Parse YYYY-MM-DD safely in local time without UTC timezone drift
     const [y, m, d] = bookingDate.split("-").map(Number);
     if (!y || !m || !d) return 0;
     return new Date(y, m - 1, d).getDay();
@@ -82,13 +92,19 @@ export function PublicBookingForm({
       if (!active) return;
       setBookedSlots(res.slots);
       setSlotError(res.error ?? null);
+      if (typeof res.monthlyCount === "number") {
+        setMonthlyCount(res.monthlyCount);
+      }
+      if (typeof res.maxBookingsPerMonth === "number") {
+        setMaxBookingsPerMonth(res.maxBookingsPerMonth);
+      }
       setLoadingSlots(false);
     });
 
     return () => {
       active = false;
     };
-  }, [business.id, bookingDate, resetKey]);
+  }, [business.id, bookingDate]);
 
   const availableSlots = useMemo(() => {
     if (!selectedService || !dayHours || !dayHours.is_open) {
@@ -103,14 +119,17 @@ export function PublicBookingForm({
     });
   }, [selectedService, dayHours, bookedSlots]);
 
-  // Clear selected time if switching service makes that slot unavailable
   useEffect(() => {
     if (selectedTime && !availableSlots.includes(selectedTime)) {
       setSelectedTime("");
     }
   }, [availableSlots, selectedTime]);
 
-  if (state.confirmation && resetKey >= 0) {
+  const isMonthlyLimitReached = monthlyCount >= maxBookingsPerMonth;
+  const phoneInvalid =
+    phoneTouched && phoneValue.trim().length > 0 && !isValidInternationalPhone(phoneValue);
+
+  if (state.confirmation) {
     const c = state.confirmation;
     return (
       <div className="bg-white rounded-2xl border border-emerald-200 p-6 sm:p-8 shadow-sm text-center">
@@ -127,26 +146,38 @@ export function PublicBookingForm({
         </p>
 
         <div className="mt-6 rounded-xl bg-stone-50 border border-stone-200/80 p-4 text-left text-sm space-y-2">
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-2">
             <span className="text-stone-500">Service</span>
             <span className="font-semibold text-stone-900">{c.serviceName}</span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-2">
             <span className="text-stone-500">Date</span>
             <span className="font-semibold text-stone-900">{c.bookingDate}</span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-2">
             <span className="text-stone-500">Time</span>
             <span className="font-semibold text-stone-900">
               {formatTime12h(c.startTime)} – {formatTime12h(c.endTime)}
             </span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-2">
             <span className="text-stone-500">Owner &amp; Pet</span>
             <span className="font-semibold text-stone-900">
               {c.ownerName} ({c.petName})
             </span>
           </div>
+          <div className="flex justify-between gap-2">
+            <span className="text-stone-500">Phone</span>
+            <span className="font-semibold text-stone-900">{c.phone}</span>
+          </div>
+          {c.address && (
+            <div className="flex justify-between gap-2">
+              <span className="text-stone-500">Address</span>
+              <span className="font-semibold text-stone-900 text-right">
+                {c.address}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between border-t border-stone-200 pt-2">
             <span className="text-stone-500">Price (pay at shop)</span>
             <span className="font-bold text-teal-700">
@@ -167,11 +198,7 @@ export function PublicBookingForm({
   }
 
   return (
-    <form
-      key={resetKey}
-      action={formAction}
-      className="space-y-6"
-    >
+    <form action={formAction} className="space-y-6">
       <input type="hidden" name="slug" value={business.slug} />
       <input type="hidden" name="serviceId" value={selectedServiceId} />
       <input type="hidden" name="bookingDate" value={bookingDate} />
@@ -180,6 +207,22 @@ export function PublicBookingForm({
       {state.error && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800">
           {state.error}
+        </div>
+      )}
+
+      {isMonthlyLimitReached && (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3.5 text-sm text-amber-900 flex items-start gap-2.5">
+          <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold">
+              You&apos;ve reached {maxBookingsPerMonth} bookings this month —
+              contact Paw&amp;Book to increase your limit.
+            </p>
+            <p className="mt-0.5 text-xs text-amber-800">
+              New bookings for this month are temporarily full. Try picking a date
+              in the next month or contact the shop directly.
+            </p>
+          </div>
         </div>
       )}
 
@@ -277,8 +320,9 @@ export function PublicBookingForm({
                   <button
                     key={slot}
                     type="button"
+                    disabled={isMonthlyLimitReached}
                     onClick={() => setSelectedTime(slot)}
-                    className={`py-2 px-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                    className={`py-2 px-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer disabled:opacity-40 ${
                       isSelected
                         ? "bg-teal-600 border-teal-600 text-white shadow-xs"
                         : "bg-white border-stone-200 text-stone-700 hover:border-teal-500 hover:bg-teal-50/50"
@@ -299,6 +343,9 @@ export function PublicBookingForm({
           <User className="h-4 w-4 text-teal-600" />
           3. Your &amp; your pet&apos;s details
         </h2>
+        <p className="mt-1 text-xs text-stone-500">
+          Your phone and address are shared privately with {business.name} only.
+        </p>
 
         <div className="mt-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -340,6 +387,63 @@ export function PublicBookingForm({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label
+                htmlFor="book-phone"
+                className="block text-xs font-semibold text-stone-700 mb-1"
+              >
+                <span className="inline-flex items-center gap-1">
+                  <Phone className="h-3.5 w-3.5 text-teal-600" />
+                  Phone * (international format)
+                </span>
+              </label>
+              <input
+                id="book-phone"
+                name="phone"
+                type="tel"
+                required
+                value={phoneValue}
+                onChange={(e) => setPhoneValue(e.target.value)}
+                onBlur={() => setPhoneTouched(true)}
+                placeholder="+351 912 345 678"
+                className={`w-full rounded-xl border px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 ${
+                  phoneInvalid
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                    : "border-stone-300 focus:border-teal-600 focus:ring-teal-600/20"
+                }`}
+              />
+              {phoneInvalid ? (
+                <p className="mt-1 text-xs text-rose-600">
+                  Start with + and country code, e.g. +351 912 345 678.
+                </p>
+              ) : (
+                <p className="mt-1 text-xs text-stone-400">
+                  Include country code (e.g. +351..., +1..., +880...)
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="book-address"
+                className="block text-xs font-semibold text-stone-700 mb-1"
+              >
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 text-stone-500" />
+                  Address (optional)
+                </span>
+              </label>
+              <input
+                id="book-address"
+                name="address"
+                type="text"
+                placeholder="Street, City — for pickup / home service"
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
                 htmlFor="book-vaccineInfo"
                 className="block text-xs font-semibold text-stone-700 mb-1"
               >
@@ -373,22 +477,6 @@ export function PublicBookingForm({
 
           <div>
             <label
-              htmlFor="book-contactNote"
-              className="block text-xs font-semibold text-stone-700 mb-1"
-            >
-              Contact note (optional)
-            </label>
-            <input
-              id="book-contactNote"
-              name="contactNote"
-              type="text"
-              placeholder="e.g. Email or sample note"
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            />
-          </div>
-
-          <div>
-            <label
               htmlFor="book-notes"
               className="block text-xs font-semibold text-stone-700 mb-1"
             >
@@ -412,21 +500,19 @@ export function PublicBookingForm({
 
           <button
             type="submit"
-            disabled={isSubmitting || !selectedServiceId || !selectedTime}
+            disabled={
+              isSubmitting ||
+              isMonthlyLimitReached ||
+              !selectedServiceId ||
+              !selectedTime ||
+              !isValidInternationalPhone(phoneValue)
+            }
             className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-sm font-semibold transition shadow-xs cursor-pointer"
           >
             {isSubmitting ? "Booking..." : "Confirm booking"}
           </button>
         </div>
       </section>
-
-      {/* Helper to allow quick refresh if needed */}
-      <button
-        type="button"
-        onClick={() => setResetKey((k) => k + 1)}
-        className="hidden"
-        aria-hidden="true"
-      />
     </form>
   );
 }

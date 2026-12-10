@@ -27,7 +27,7 @@ export function SignUpForm() {
 
         <h1 className="text-2xl font-bold text-stone-900">Create your shop account</h1>
         <p className="mt-1 text-sm text-stone-600">
-          Set up your pet grooming or sitting business in under a minute.
+          Start your <strong>50-day free trial</strong> — no credit card needed. Works with any email (Gmail, Outlook/Hotmail, Yahoo, iCloud, or custom domain).
         </p>
 
         {state.error && (

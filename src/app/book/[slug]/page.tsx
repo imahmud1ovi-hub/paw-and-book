@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { PawPrint } from "lucide-react";
+import { PauseCircle, PawPrint } from "lucide-react";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { evaluateBusinessAccess } from "@/lib/subscription";
 import { SetupNotice } from "@/components/setup-notice";
 import type { Business, Service, WorkingHour } from "@/types/database";
 import { PublicBookingForm } from "./booking-form";
@@ -49,23 +50,58 @@ export default async function PublicBookingPage({
     );
   }
 
-  const [{ data: services }, { data: workingHours }] = await Promise.all([
-    supabase
-      .from("services")
-      .select("*")
-      .eq("business_id", business.id)
-      .eq("is_active", true)
-      .order("created_at", { ascending: true })
-      .returns<Service[]>(),
-    supabase
-      .from("working_hours")
-      .select("*")
-      .eq("business_id", business.id)
-      .order("day_of_week", { ascending: true })
-      .returns<WorkingHour[]>(),
-  ]);
+  const access = evaluateBusinessAccess(business);
+  if (access.isPublicPaused) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-amber-200 p-8 text-center shadow-xs">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <PauseCircle className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-xl font-bold text-stone-900">
+            This shop is paused
+          </h1>
+          <p className="mt-2 text-sm text-stone-600">
+            <strong>{business.name}</strong> is not accepting online bookings
+            right now. Please check back later.
+          </p>
+          <Link
+            href="/"
+            className="mt-6 inline-block text-sm font-semibold text-teal-700 hover:text-teal-800"
+          >
+            Back to Paw&amp;Book
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const [{ data: services }, { data: workingHours }, usageRes] =
+    await Promise.all([
+      supabase
+        .from("services")
+        .select("*")
+        .eq("business_id", business.id)
+        .eq("is_active", true)
+        .order("created_at", { ascending: true })
+        .returns<Service[]>(),
+      supabase
+        .from("working_hours")
+        .select("*")
+        .eq("business_id", business.id)
+        .order("day_of_week", { ascending: true })
+        .returns<WorkingHour[]>(),
+      supabase.rpc("get_monthly_booking_usage", {
+        p_business_id: business.id,
+      }),
+    ]);
 
   const activeServices = services ?? [];
+  const usageRow = Array.isArray(usageRes.data)
+    ? usageRes.data[0]
+    : usageRes.data;
+  const initialMonthlyCount =
+    typeof usageRow?.monthly_count === "number" ? usageRow.monthly_count : 0;
 
   return (
     <div className="min-h-screen py-8 px-4">
@@ -88,8 +124,8 @@ export default async function PublicBookingPage({
               Online booking is almost ready
             </h2>
             <p className="mt-1 text-sm text-stone-600">
-              {business.name} hasn&apos;t added any active services yet. Please check
-              back soon.
+              {business.name} hasn&apos;t added any active services yet. Please
+              check back soon.
             </p>
           </div>
         ) : (
@@ -97,6 +133,7 @@ export default async function PublicBookingPage({
             business={business}
             services={activeServices}
             workingHours={workingHours ?? []}
+            initialMonthlyCount={initialMonthlyCount}
           />
         )}
 

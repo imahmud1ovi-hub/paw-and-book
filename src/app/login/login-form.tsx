@@ -2,12 +2,15 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { PawPrint } from "lucide-react";
 import { loginAction, type AuthActionState } from "@/app/auth/actions";
 
 const initialState: AuthActionState = {};
 
 export function LoginForm() {
+  const searchParams = useSearchParams();
+  const nextPath = searchParams.get("next") ?? "";
   const [state, formAction, isPending] = useActionState(
     loginAction,
     initialState
@@ -37,6 +40,7 @@ export function LoginForm() {
         )}
 
         <form action={formAction} className="mt-6 space-y-4">
+          <input type="hidden" name="next" value={nextPath} />
           <div>
             <label
               htmlFor="email"

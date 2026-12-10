@@ -1,21 +1,39 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  AlertTriangle,
+  Bell,
   CalendarCheck,
+  Check,
+  CheckCheck,
   CheckCircle2,
   CircleDollarSign,
   Clock,
+  Copy,
+  MapPin,
+  MessageCircle,
   PawPrint,
+  Phone,
   ShieldCheck,
   StickyNote,
   XCircle,
 } from "lucide-react";
 import type { BookingWithDetails } from "@/types/database";
-import { formatPrice, formatTime12h, getTodayDateString } from "@/lib/format";
 import {
+  buildWhatsAppUrl,
+  formatPrice,
+  formatTime12h,
+  getMonthPrefix,
+  getTodayDateString,
+} from "@/lib/format";
+import { createClient } from "@/lib/supabase/client";
+import {
+  markAllBookingsSeenAction,
+  markBookingSeenAction,
   toggleBookingPaymentAction,
   updateBookingStatusAction,
 } from "./actions";
@@ -23,23 +41,100 @@ import {
 type FilterTab = "today" | "upcoming" | "all";
 
 export function BookingsBoard({
+  businessId,
   bookings,
   currency,
   businessSlug,
   servicesCount,
+  maxBookingsPerMonth,
+  isReadOnly,
 }: {
+  businessId: string;
   bookings: BookingWithDetails[];
   currency: string;
   businessSlug: string;
   servicesCount: number;
+  maxBookingsPerMonth: number;
+  isReadOnly: boolean;
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState<FilterTab>("today");
   const [paymentFilter, setPaymentFilter] = useState<"all" | "paid" | "unpaid">(
     "all"
   );
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
+  const [locallySeenIds, setLocallySeenIds] = useState<Set<string>>(
+    () => new Set()
+  );
   const [isPending, startTransition] = useTransition();
 
   const today = useMemo(() => getTodayDateString(), []);
+  const currentMonthPrefix = useMemo(() => getMonthPrefix(), []);
+
+  // Supabase Realtime subscription + gentle 30s fallback refresh for new bookings
+  useEffect(() => {
+    let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null =
+      null;
+    try {
+      const supabase = createClient();
+      channel = supabase
+        .channel(`bookings-live-${businessId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "bookings",
+            filter: `business_id=eq.${businessId}`,
+          },
+          () => {
+            router.refresh();
+          }
+        )
+        .subscribe();
+    } catch {
+      // Fallback interval still refreshes
+    }
+
+    const interval = setInterval(() => {
+      router.refresh();
+    }, 30000);
+
+    return () => {
+      clearInterval(interval);
+      if (channel) {
+        try {
+          const supabase = createClient();
+          supabase.removeChannel(channel);
+        } catch {
+          // ignore cleanup errors
+        }
+      }
+    };
+  }, [businessId, router]);
+
+  const isBookingUnseen = (b: BookingWithDetails) =>
+    !b.is_seen && !locallySeenIds.has(b.id);
+
+  const unreadCount = useMemo(
+    () => bookings.filter((b) => isBookingUnseen(b)).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bookings, locallySeenIds]
+  );
+
+  // Calendar-month booking usage (non-cancelled bookings in current calendar month)
+  const monthlyBookingsCount = useMemo(
+    () =>
+      bookings.filter(
+        (b) =>
+          b.status !== "cancelled" &&
+          b.booking_date.startsWith(currentMonthPrefix)
+      ).length,
+    [bookings, currentMonthPrefix]
+  );
+
+  const isMonthlyLimitHit = monthlyBookingsCount >= maxBookingsPerMonth;
 
   const dateFiltered = useMemo(() => {
     if (tab === "today") {
@@ -73,8 +168,37 @@ export function BookingsBoard({
     };
   }, [dateFiltered]);
 
+  function handleOpenBooking(booking: BookingWithDetails) {
+    setExpandedId((prev) => (prev === booking.id ? null : booking.id));
+    if (isBookingUnseen(booking)) {
+      setLocallySeenIds((prev) => new Set(prev).add(booking.id));
+      startTransition(async () => {
+        await markBookingSeenAction(booking.id);
+      });
+    }
+  }
+
+  function handleMarkAllSeen() {
+    const unseenIds = bookings
+      .filter((b) => isBookingUnseen(b))
+      .map((b) => b.id);
+    if (unseenIds.length === 0) return;
+
+    setLocallySeenIds((prev) => {
+      const next = new Set(prev);
+      unseenIds.forEach((id) => next.add(id));
+      return next;
+    });
+
+    startTransition(async () => {
+      await markAllBookingsSeenAction();
+    });
+  }
+
   function handleTogglePayment(booking: BookingWithDetails) {
+    if (isReadOnly) return;
     const next = booking.payment_status === "paid" ? "unpaid" : "paid";
+    setLocallySeenIds((prev) => new Set(prev).add(booking.id));
     startTransition(async () => {
       await toggleBookingPaymentAction(booking.id, next);
     });
@@ -84,23 +208,35 @@ export function BookingsBoard({
     bookingId: string,
     nextStatus: "confirmed" | "completed" | "cancelled"
   ) {
+    if (isReadOnly) return;
+    setLocallySeenIds((prev) => new Set(prev).add(bookingId));
     startTransition(async () => {
       await updateBookingStatusAction(bookingId, nextStatus);
     });
   }
 
+  async function handleCopyPhone(bookingId: string, phone: string) {
+    try {
+      await navigator.clipboard.writeText(phone);
+      setCopiedPhoneId(bookingId);
+      setTimeout(() => setCopiedPhoneId(null), 1800);
+    } catch {
+      // Clipboard may be restricted
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Quick-start helper when business has no services yet */}
-      {servicesCount === 0 && (
+      {servicesCount === 0 && !isReadOnly && (
         <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="font-bold text-teal-950">
               Finish setting up your shop in 2 quick steps
             </h2>
             <p className="mt-1 text-sm text-teal-900/80">
-              Add at least one service and confirm your working hours so pet owners can
-              book at{" "}
+              Add at least one service and confirm your working hours so pet
+              owners can book at{" "}
               <code className="bg-white/80 px-1.5 py-0.5 rounded text-xs">
                 /book/{businessSlug}
               </code>
@@ -123,6 +259,49 @@ export function BookingsBoard({
           </div>
         </div>
       )}
+
+      {/* Monthly limit usage + Unread new bookings bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200/80 bg-white px-4 py-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span
+            className={`inline-flex items-center gap-1.5 font-semibold ${
+              isMonthlyLimitHit ? "text-rose-700" : "text-stone-800"
+            }`}
+          >
+            <CalendarCheck className="h-4 w-4 text-teal-600" />
+            Bookings this month: {monthlyBookingsCount} / {maxBookingsPerMonth}
+          </span>
+          {isMonthlyLimitHit && (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              You&apos;ve reached {maxBookingsPerMonth} bookings this month —
+              contact Paw&amp;Book to increase your limit.
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {unreadCount > 0 ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-600 text-white text-xs font-bold">
+                <Bell className="h-3.5 w-3.5" />
+                {unreadCount} new
+              </span>
+              <button
+                type="button"
+                onClick={handleMarkAllSeen}
+                disabled={isPending}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50 cursor-pointer"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                Mark all seen
+              </button>
+            </>
+          ) : (
+            <span className="text-xs text-stone-400">All bookings seen</span>
+          )}
+        </div>
+      </div>
 
       {/* Tabs + Payment Filter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -252,18 +431,42 @@ export function BookingsBoard({
             {visibleBookings.map((booking) => {
               const isPaid = booking.payment_status === "paid";
               const isCancelled = booking.status === "cancelled";
+              const isUnseen = isBookingUnseen(booking);
+              const isExpanded = expandedId === booking.id;
+              const phone = (
+                booking.phone ||
+                booking.customer?.phone ||
+                ""
+              ).trim();
+              const address = (
+                booking.address ||
+                booking.customer?.address ||
+                ""
+              ).trim();
+              const whatsappUrl = buildWhatsAppUrl(phone);
 
               return (
                 <li
                   key={booking.id}
-                  className={`px-5 sm:px-6 py-4 ${
-                    isCancelled ? "bg-stone-50/70 opacity-70" : ""
+                  onClick={() => handleOpenBooking(booking)}
+                  className={`px-5 sm:px-6 py-4 transition cursor-pointer ${
+                    isCancelled
+                      ? "bg-stone-50/70 opacity-70"
+                      : isUnseen
+                      ? "bg-teal-50/40 hover:bg-teal-50/70"
+                      : "hover:bg-stone-50/60"
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="space-y-2 min-w-0">
-                      {/* Time, service, price */}
+                      {/* Time, service, price, New badge */}
                       <div className="flex flex-wrap items-center gap-2">
+                        {isUnseen && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-teal-600 text-white text-[11px] font-bold uppercase tracking-wide">
+                            New
+                          </span>
+                        )}
+
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 text-stone-900 text-xs font-bold">
                           <Clock className="h-3.5 w-3.5 text-teal-700" />
                           {formatTime12h(booking.start_time)} –{" "}
@@ -307,12 +510,73 @@ export function BookingsBoard({
                               <PawPrint className="h-3 w-3" />
                               {booking.customer.pet_name}
                             </span>
-                            {booking.customer.contact_note && (
-                              <span className="text-xs text-stone-500">
-                                {booking.customer.contact_note}
-                              </span>
-                            )}
                           </div>
+
+                          {/* Phone + Address + WhatsApp / Call / Copy buttons */}
+                          {(phone || address) && (
+                            <div
+                              className="space-y-1.5 pt-0.5"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {phone && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-stone-700">
+                                    <Phone className="h-3.5 w-3.5 text-stone-500" />
+                                    {phone}
+                                  </span>
+
+                                  {whatsappUrl && (
+                                    <a
+                                      href={whatsappUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+                                    >
+                                      <MessageCircle className="h-3.5 w-3.5" />
+                                      WhatsApp
+                                    </a>
+                                  )}
+
+                                  <a
+                                    href={`tel:${phone}`}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium transition"
+                                  >
+                                    <Phone className="h-3.5 w-3.5" />
+                                    Call
+                                  </a>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleCopyPhone(booking.id, phone)
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium transition cursor-pointer"
+                                  >
+                                    {copiedPhoneId === booking.id ? (
+                                      <>
+                                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                        <span className="text-emerald-700">
+                                          Copied
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="h-3.5 w-3.5" />
+                                        Copy phone
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                              )}
+
+                              {address && (
+                                <p className="text-xs text-stone-600 flex items-start gap-1">
+                                  <MapPin className="h-3.5 w-3.5 text-stone-400 shrink-0 mt-0.5" />
+                                  <span>{address}</span>
+                                </p>
+                              )}
+                            </div>
+                          )}
 
                           <div className="flex flex-wrap gap-2 text-xs">
                             {booking.customer.vaccine_info && (
@@ -335,67 +599,84 @@ export function BookingsBoard({
                               <span>{booking.customer.notes}</span>
                             </p>
                           )}
+
+                          {isExpanded && (
+                            <p className="text-[11px] text-stone-400 pt-1">
+                              Booked on{" "}
+                              {new Date(booking.created_at).toLocaleString()}
+                              {isUnseen ? " • Marked as seen" : ""}
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>
 
                     {/* Right actions: Paid / Unpaid toggle + Status */}
-                    <div className="flex flex-wrap sm:flex-col items-center sm:items-end gap-2 shrink-0">
+                    <div
+                      className="flex flex-wrap sm:flex-col items-center sm:items-end gap-2 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <button
                         type="button"
-                        disabled={isPending || isCancelled}
+                        disabled={isPending || isCancelled || isReadOnly}
                         onClick={() => handleTogglePayment(booking)}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
                           isPaid
                             ? "bg-emerald-600 hover:bg-emerald-700 text-white"
                             : "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
                         }`}
-                        title="Click to switch between Paid and Unpaid"
+                        title={
+                          isReadOnly
+                            ? "Dashboard is read-only — subscribe to edit"
+                            : "Click to switch between Paid and Unpaid"
+                        }
                       >
                         {isPaid ? "Paid ✓" : "Unpaid — Mark paid"}
                       </button>
 
-                      <div className="flex items-center gap-1.5">
-                        {booking.status === "confirmed" && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() =>
-                                handleStatusChange(booking.id, "completed")
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50 cursor-pointer"
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
-                              Done
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() =>
-                                handleStatusChange(booking.id, "cancelled")
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-rose-700 hover:bg-rose-50 cursor-pointer"
-                            >
-                              <XCircle className="h-3.5 w-3.5" />
-                              Cancel
-                            </button>
-                          </>
-                        )}
+                      {!isReadOnly && (
+                        <div className="flex items-center gap-1.5">
+                          {booking.status === "confirmed" && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() =>
+                                  handleStatusChange(booking.id, "completed")
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50 cursor-pointer"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
+                                Done
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() =>
+                                  handleStatusChange(booking.id, "cancelled")
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-rose-700 hover:bg-rose-50 cursor-pointer"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                Cancel
+                              </button>
+                            </>
+                          )}
 
-                        {booking.status !== "confirmed" && (
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() =>
-                              handleStatusChange(booking.id, "confirmed")
-                            }
-                            className="px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-stone-600 hover:bg-stone-50 cursor-pointer"
-                          >
-                            Reopen
-                          </button>
-                        )}
-                      </div>
+                          {booking.status !== "confirmed" && (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() =>
+                                handleStatusChange(booking.id, "confirmed")
+                              }
+                              className="px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-stone-600 hover:bg-stone-50 cursor-pointer"
+                            >
+                              Reopen
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </li>

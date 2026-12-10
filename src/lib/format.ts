@@ -77,6 +77,50 @@ export function getTodayDateString(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Get YYYY-MM prefix for calendar-month comparisons.
+ */
+export function getMonthPrefix(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+/**
+ * Validate international phone number (must start with '+', 7-15 digits total).
+ * Example: +351 912 345 678, +1 (555) 010-2030, +880 1700-000001
+ */
+export function isValidInternationalPhone(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("+")) return false;
+  if (!/^\+[0-9\s\-().]+$/.test(trimmed)) return false;
+  const digits = trimmed.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15;
+}
+
+/**
+ * Extract digits only for WhatsApp wa.me links (no +, no spaces, no dashes).
+ */
+export function phoneToWhatsAppDigits(raw: string): string {
+  return raw.replace(/\D/g, "");
+}
+
+/**
+ * Build a WhatsApp chat URL: https://wa.me/<digits only>
+ */
+export function buildWhatsAppUrl(rawPhone: string): string {
+  const digits = phoneToWhatsAppDigits(rawPhone);
+  return digits ? `https://wa.me/${digits}` : "";
+}
+
+/**
+ * Validate standard email format (works with Gmail, Outlook/Hotmail, Yahoo, iCloud, custom domains).
+ */
+export function isValidEmail(raw: string): boolean {
+  const trimmed = raw.trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed);
+}
+
 export type BookedSlotRange = {
   start_time: string;
   end_time: string;
