@@ -194,46 +194,51 @@ export function AdminConsole({
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-stone-500">
-              <span>Total shops</span>
+              <span>Total providers</span>
               <Building2 className="h-4 w-4 text-teal-600" />
             </div>
             <div className="mt-2 text-3xl font-extrabold text-stone-900">
               {totals.total}
             </div>
+            <p className="mt-1 text-xs text-stone-500">Shops onboarded</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-amber-200 p-5 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-amber-800">
-              <span>Active trials</span>
+              <span>Free Trial</span>
               <Clock className="h-4 w-4 text-amber-600" />
             </div>
             <div className="mt-2 text-3xl font-extrabold text-amber-800">
               {totals.activeTrials}
             </div>
+            <p className="mt-1 text-xs text-stone-500">50-day free trial</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-emerald-200 p-5 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-emerald-700">
-              <span>Paying shops</span>
+              <span>Pro ($14.99/mo)</span>
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             </div>
             <div className="mt-2 text-3xl font-extrabold text-emerald-700">
               {totals.payingShops}
             </div>
+            <p className="mt-1 text-xs text-stone-500">Paying subscribers</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-rose-200 p-5 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-rose-700">
-              <span>Expired shops</span>
+              <span>Expired / Paused</span>
               <XCircle className="h-4 w-4 text-rose-600" />
             </div>
             <div className="mt-2 text-3xl font-extrabold text-rose-700">
               {totals.expiredShops}
             </div>
-            {totals.suspendedShops > 0 && (
+            {totals.suspendedShops > 0 ? (
               <p className="mt-1 text-xs text-stone-500">
                 + {totals.suspendedShops} suspended
               </p>
+            ) : (
+              <p className="mt-1 text-xs text-stone-500">Read-only shops</p>
             )}
           </div>
         </section>
@@ -329,12 +334,15 @@ export function AdminConsole({
                             {shop.name}
                           </span>
                           <span
-                            className={`text-xs px-2.5 py-0.5 rounded-full border font-semibold capitalize ${badgeClass}`}
+                            className={`text-xs px-2.5 py-0.5 rounded-full border font-semibold ${badgeClass}`}
                           >
-                            {eff}
-                            {eff === "trial"
-                              ? ` (${shop.access.trialDaysLeft}d left)`
-                              : ""}
+                            {eff === "active"
+                              ? "Pro ($14.99/mo)"
+                              : eff === "trial"
+                              ? `Free Trial (${shop.access.trialDaysLeft}d left)`
+                              : eff === "suspended"
+                              ? "Suspended"
+                              : "Expired"}
                           </span>
                           <Link
                             href={`/book/${shop.slug}`}
