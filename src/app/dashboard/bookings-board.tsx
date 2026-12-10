@@ -51,6 +51,8 @@ export function BookingsBoard({
   servicesCount,
   maxBookingsPerMonth,
   isReadOnly,
+  initialToday,
+  initialMonthPrefix,
 }: {
   businessId: string;
   bookings: BookingWithDetails[];
@@ -59,6 +61,8 @@ export function BookingsBoard({
   servicesCount: number;
   maxBookingsPerMonth: number;
   isReadOnly: boolean;
+  initialToday: string;
+  initialMonthPrefix: string;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<FilterTab>("today");
@@ -76,8 +80,14 @@ export function BookingsBoard({
   );
   const [isPending, startTransition] = useTransition();
 
-  const today = useMemo(() => getTodayDateString(), []);
-  const currentMonthPrefix = useMemo(() => getMonthPrefix(), []);
+  const [today, setToday] = useState<string>(initialToday);
+  const [currentMonthPrefix, setCurrentMonthPrefix] =
+    useState<string>(initialMonthPrefix);
+
+  useEffect(() => {
+    setToday(getTodayDateString());
+    setCurrentMonthPrefix(getMonthPrefix());
+  }, []);
 
   // Supabase Realtime subscription + gentle 30s fallback refresh for new bookings
   useEffect(() => {

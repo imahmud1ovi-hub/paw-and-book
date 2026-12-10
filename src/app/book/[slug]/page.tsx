@@ -3,6 +3,7 @@ import { PauseCircle, PawPrint } from "lucide-react";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { evaluateBusinessAccess } from "@/lib/subscription";
+import { getTodayDateString } from "@/lib/format";
 import { SetupNotice } from "@/components/setup-notice";
 import type {
   Business,
@@ -149,6 +150,7 @@ export default async function PublicBookingPage({
             services={activeServices}
             workingHours={workingHours ?? []}
             initialMonthlyCount={initialMonthlyCount}
+            initialDate={getTodayDateString()}
           />
         )}
 

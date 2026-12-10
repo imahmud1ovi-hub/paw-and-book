@@ -1,6 +1,7 @@
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { evaluateBusinessAccess } from "@/lib/subscription";
+import { getMonthPrefix, getTodayDateString } from "@/lib/format";
 import type { BookingWithDetails, Business } from "@/types/database";
 import { BookingsBoard } from "./bookings-board";
 
@@ -61,6 +62,8 @@ export default async function DashboardPage() {
         servicesCount={servicesCount ?? 0}
         maxBookingsPerMonth={business.max_bookings_per_month ?? 500}
         isReadOnly={access.isReadOnly}
+        initialToday={getTodayDateString()}
+        initialMonthPrefix={getMonthPrefix()}
       />
     </div>
   );

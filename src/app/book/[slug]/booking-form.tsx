@@ -40,17 +40,26 @@ export function PublicBookingForm({
   services,
   workingHours,
   initialMonthlyCount,
+  initialDate,
 }: {
   business: Business;
   services: Service[];
   workingHours: WorkingHour[];
   initialMonthlyCount: number;
+  initialDate: string;
 }) {
-  const today = useMemo(() => getTodayDateString(), []);
+  const [today, setToday] = useState<string>(initialDate);
   const [selectedServiceId, setSelectedServiceId] = useState<string>(
     services[0]?.id ?? ""
   );
-  const [bookingDate, setBookingDate] = useState<string>(today);
+  const [bookingDate, setBookingDate] = useState<string>(initialDate);
+
+  // Sync to the visitor's exact local date after hydration (avoids UTC vs local mismatch)
+  useEffect(() => {
+    const localToday = getTodayDateString();
+    setToday(localToday);
+    setBookingDate((prev) => (prev === initialDate ? localToday : prev));
+  }, [initialDate]);
   const [selectedTime, setSelectedTime] = useState<string>("");
   const [bookedSlots, setBookedSlots] = useState<BookedSlotRange[]>([]);
   const [loadingSlots, setLoadingSlots] = useState<boolean>(true);
