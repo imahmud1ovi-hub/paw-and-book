@@ -4,8 +4,14 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { evaluateBusinessAccess } from "@/lib/subscription";
 import { SetupNotice } from "@/components/setup-notice";
-import type { Business, Service, WorkingHour } from "@/types/database";
+import type {
+  Business,
+  BusinessMedia,
+  Service,
+  WorkingHour,
+} from "@/types/database";
 import { PublicBookingForm } from "./booking-form";
+import { PublicShopGallery } from "./shop-gallery";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +82,7 @@ export default async function PublicBookingPage({
     );
   }
 
-  const [{ data: services }, { data: workingHours }, usageRes] =
+  const [{ data: services }, { data: workingHours }, usageRes, mediaRes] =
     await Promise.all([
       supabase
         .from("services")
@@ -94,9 +100,16 @@ export default async function PublicBookingPage({
       supabase.rpc("get_monthly_booking_usage", {
         p_business_id: business.id,
       }),
+      supabase
+        .from("business_media")
+        .select("*")
+        .eq("business_id", business.id)
+        .order("created_at", { ascending: false })
+        .returns<BusinessMedia[]>(),
     ]);
 
   const activeServices = services ?? [];
+  const shopMedia = mediaRes.data ?? [];
   const usageRow = Array.isArray(usageRes.data)
     ? usageRes.data[0]
     : usageRes.data;
@@ -117,6 +130,8 @@ export default async function PublicBookingPage({
             Book an appointment for your pet in under a minute.
           </p>
         </header>
+
+        <PublicShopGallery businessName={business.name} media={shopMedia} />
 
         {activeServices.length === 0 ? (
           <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center">

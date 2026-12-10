@@ -26,6 +26,7 @@ import {
   isValidInternationalPhone,
   type BookedSlotRange,
 } from "@/lib/format";
+import { PET_TYPE_OPTIONS } from "@/lib/pet-types";
 import {
   fetchBookedSlotsAction,
   submitPublicBookingAction,
@@ -60,6 +61,7 @@ export function PublicBookingForm({
   );
   const [phoneValue, setPhoneValue] = useState<string>("");
   const [phoneTouched, setPhoneTouched] = useState<boolean>(false);
+  const [petTypeValue, setPetTypeValue] = useState<string>("Dog");
 
   const [state, formAction, isSubmitting] = useActionState(
     submitPublicBookingAction,
@@ -163,7 +165,7 @@ export function PublicBookingForm({
           <div className="flex justify-between gap-2">
             <span className="text-stone-500">Owner &amp; Pet</span>
             <span className="font-semibold text-stone-900">
-              {c.ownerName} ({c.petName})
+              {c.ownerName} ({c.petName} — {c.petType})
             </span>
           </div>
           <div className="flex justify-between gap-2">
@@ -348,7 +350,7 @@ export function PublicBookingForm({
         </p>
 
         <div className="mt-4 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label
                 htmlFor="book-ownerName"
@@ -382,7 +384,48 @@ export function PublicBookingForm({
                 className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
               />
             </div>
+
+            <div>
+              <label
+                htmlFor="book-petType"
+                className="block text-xs font-semibold text-stone-700 mb-1"
+              >
+                Pet type *
+              </label>
+              <select
+                id="book-petType"
+                name="petType"
+                value={petTypeValue}
+                onChange={(e) => setPetTypeValue(e.target.value)}
+                required
+                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              >
+                {PET_TYPE_OPTIONS.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+
+          {petTypeValue === "Other" && (
+            <div>
+              <label
+                htmlFor="book-customPetType"
+                className="block text-xs font-semibold text-stone-700 mb-1"
+              >
+                What kind of pet? (optional)
+              </label>
+              <input
+                id="book-customPetType"
+                name="customPetType"
+                type="text"
+                placeholder="e.g. Guinea pig, Hamster, Turtle"
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

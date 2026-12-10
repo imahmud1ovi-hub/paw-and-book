@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import type { Customer } from "@/types/database";
 import { buildWhatsAppUrl } from "@/lib/format";
+import { PET_TYPE_OPTIONS } from "@/lib/pet-types";
 import {
   createCustomerAction,
   deleteCustomerAction,
@@ -40,21 +41,37 @@ export function CustomersManager({
     initialState
   );
   const [query, setQuery] = useState("");
+  const [petTypeFilter, setPetTypeFilter] = useState("all");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<CustomerActionState | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const petTypeChoices = useMemo(() => {
+    const set = new Set<string>(PET_TYPE_OPTIONS);
+    for (const c of customers) {
+      if (c.pet_type) set.add(c.pet_type);
+    }
+    return Array.from(set);
+  }, [customers]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return customers;
     const qDigits = q.replace(/\D/g, "");
     return customers.filter((c) => {
+      if (
+        petTypeFilter !== "all" &&
+        (c.pet_type || "Dog").toLowerCase() !== petTypeFilter.toLowerCase()
+      ) {
+        return false;
+      }
+      if (!q) return true;
       const hay = [
         c.owner_name,
         c.phone,
         c.address,
         c.pet_name,
+        c.pet_type,
         c.vaccine_info,
         c.allergies,
         c.notes,
@@ -66,7 +83,7 @@ export function CustomersManager({
       if (qDigits && c.phone.replace(/\D/g, "").includes(qDigits)) return true;
       return false;
     });
-  }, [customers, query]);
+  }, [customers, query, petTypeFilter]);
 
   function handleDelete(customer: Customer) {
     if (isReadOnly) return;
@@ -120,7 +137,7 @@ export function CustomersManager({
           )}
 
           <form action={createFormAction} className="mt-4 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label
                   htmlFor="ownerName"
@@ -153,6 +170,27 @@ export function CustomersManager({
                   placeholder="e.g. Milo"
                   className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
                 />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="petType"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  Pet type *
+                </label>
+                <select
+                  id="petType"
+                  name="petType"
+                  defaultValue="Dog"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                >
+                  {PET_TYPE_OPTIONS.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -269,15 +307,31 @@ export function CustomersManager({
             Customer &amp; pet records ({filtered.length})
           </h2>
 
-          <div className="relative w-full sm:w-72">
-            <Search className="h-4 w-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search name, phone, pet, address..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:border-teal-600 focus:outline-none"
-            />
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <select
+              value={petTypeFilter}
+              onChange={(e) => setPetTypeFilter(e.target.value)}
+              aria-label="Filter by pet type"
+              className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-stone-900 focus:bg-white focus:border-teal-600 focus:outline-none"
+            >
+              <option value="all">All pets</option>
+              {petTypeChoices.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative flex-1 sm:w-64">
+              <Search className="h-4 w-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search name, phone, pet, address..."
+                className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:border-teal-600 focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 
@@ -312,6 +366,9 @@ export function CustomersManager({
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-800">
                             <PawPrint className="h-3 w-3" />
                             {customer.pet_name}
+                          </span>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-stone-100 border border-stone-200 text-xs font-semibold text-stone-700">
+                            {customer.pet_type || "Dog"}
                           </span>
                         </div>
 
@@ -462,7 +519,7 @@ function EditCustomerRow({
     >
       <input type="hidden" name="id" value={customer.id} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label className="block text-xs font-semibold text-stone-700 mb-1">
             Customer name *
@@ -487,6 +544,25 @@ function EditCustomerRow({
             defaultValue={customer.pet_name}
             className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
           />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-stone-700 mb-1">
+            Pet type *
+          </label>
+          <input
+            name="petType"
+            type="text"
+            list="pet-type-list"
+            required
+            defaultValue={customer.pet_type || "Dog"}
+            className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
+          />
+          <datalist id="pet-type-list">
+            {PET_TYPE_OPTIONS.map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
         </div>
       </div>
 

@@ -26,6 +26,7 @@ type BookingInsertPayload = {
     price_at_booking: number;
     phone?: string;
     address?: string;
+    pet_type?: string;
     payment_status?: string;
   };
 };
@@ -119,7 +120,7 @@ Deno.serve(async (req) => {
         .single(),
       supabase
         .from("customers")
-        .select("owner_name, phone, address, pet_name, vaccine_info, allergies, notes")
+        .select("owner_name, phone, address, pet_name, pet_type, vaccine_info, allergies, notes")
         .eq("id", record.customer_id)
         .single(),
     ]);
@@ -159,6 +160,7 @@ Deno.serve(async (req) => {
     );
     const clientName = customer?.owner_name ?? "Client";
     const petName = customer?.pet_name ?? "Pet";
+    const petType = (record.pet_type || customer?.pet_type || "Dog").trim();
     const phone = (record.phone || customer?.phone || "").trim();
     const waDigits = phone.replace(/\D/g, "");
     const whatsappUrl = waDigits ? `https://wa.me/${waDigits}` : "";
@@ -182,7 +184,7 @@ Deno.serve(async (req) => {
           <tr><td style="padding: 6px 0; color: #57534e;"><strong>Date &amp; Time:</strong></td><td style="padding: 6px 0;">${escapeHtml(record.booking_date)}, ${escapeHtml(timeLabel)}</td></tr>
           <tr><td style="padding: 6px 0; color: #57534e;"><strong>Client:</strong></td><td style="padding: 6px 0;">${escapeHtml(clientName)}</td></tr>
           <tr><td style="padding: 6px 0; color: #57534e;"><strong>Phone:</strong></td><td style="padding: 6px 0;">${escapeHtml(phone || "Not provided")}${whatsappUrl ? ` — <a href="${whatsappUrl}" style="color: #059669; font-weight: 600;">Open WhatsApp</a>` : ""}</td></tr>
-          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Pet Name:</strong></td><td style="padding: 6px 0;">${escapeHtml(petName)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Pet:</strong></td><td style="padding: 6px 0;">${escapeHtml(petName)} (${escapeHtml(petType)})</td></tr>
           ${address ? `<tr><td style="padding: 6px 0; color: #57534e;"><strong>Address:</strong></td><td style="padding: 6px 0;">${escapeHtml(address)}</td></tr>` : ""}
           <tr><td style="padding: 6px 0; color: #57534e;"><strong>Vaccine:</strong></td><td style="padding: 6px 0;">${escapeHtml(vaccine)}</td></tr>
           <tr><td style="padding: 6px 0; color: #57534e;"><strong>Allergies:</strong></td><td style="padding: 6px 0;">${escapeHtml(allergies)}</td></tr>
@@ -204,7 +206,7 @@ Deno.serve(async (req) => {
       `Date & Time: ${record.booking_date}, ${timeLabel}`,
       `Client: ${clientName}`,
       `Phone: ${phone || "Not provided"}${whatsappUrl ? ` (WhatsApp: ${whatsappUrl})` : ""}`,
-      `Pet Name: ${petName}`,
+      `Pet: ${petName} (${petType})`,
       address ? `Address: ${address}` : null,
       `Vaccine: ${vaccine}`,
       `Allergies: ${allergies}`,

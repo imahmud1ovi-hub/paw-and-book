@@ -49,6 +49,7 @@ export type Customer = {
   address: string;
   contact_note: string;
   pet_name: string;
+  pet_type: string;
   vaccine_info: string;
   allergies: string;
   notes: string;
@@ -66,6 +67,7 @@ export type Booking = {
   price_at_booking: number;
   phone: string;
   address: string;
+  pet_type: string;
   status: "confirmed" | "completed" | "cancelled";
   payment_status: "unpaid" | "paid";
   is_seen: boolean;
@@ -82,10 +84,25 @@ export type BookingWithDetails = Booking & {
     | "address"
     | "contact_note"
     | "pet_name"
+    | "pet_type"
     | "vaccine_info"
     | "allergies"
     | "notes"
   > | null;
+};
+
+export type BusinessMediaCategory = "center" | "service" | "video";
+
+export type BusinessMedia = {
+  id: string;
+  business_id: string;
+  category: BusinessMediaCategory;
+  media_type: "image" | "video";
+  storage_path: string;
+  public_url: string;
+  caption: string;
+  duration_seconds: number | null;
+  created_at: string;
 };
 
 export const DAY_NAMES = [

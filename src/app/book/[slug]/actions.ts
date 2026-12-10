@@ -6,6 +6,7 @@ import {
   isValidInternationalPhone,
   type BookedSlotRange,
 } from "@/lib/format";
+import { normalizePetType } from "@/lib/pet-types";
 
 export type BookingConfirmation = {
   bookingId: string;
@@ -19,6 +20,7 @@ export type BookingConfirmation = {
   phone: string;
   address: string;
   petName: string;
+  petType: string;
 };
 
 export type PublicBookingState = {
@@ -85,6 +87,13 @@ export async function submitPublicBookingAction(
   const address = String(formData.get("address") ?? "").trim();
   const contactNote = String(formData.get("contactNote") ?? "").trim();
   const petName = String(formData.get("petName") ?? "").trim();
+  const selectedPetType = String(formData.get("petType") ?? "Dog").trim();
+  const customPetType = String(formData.get("customPetType") ?? "").trim();
+  const petType = normalizePetType(
+    selectedPetType === "Other" && customPetType
+      ? customPetType
+      : selectedPetType
+  );
   const vaccineInfo = String(formData.get("vaccineInfo") ?? "").trim();
   const allergies = String(formData.get("allergies") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
@@ -117,6 +126,7 @@ export async function submitPublicBookingAction(
     p_address: address,
     p_contact_note: contactNote,
     p_pet_name: petName,
+    p_pet_type: petType,
     p_vaccine_info: vaccineInfo,
     p_allergies: allergies,
     p_notes: notes,
@@ -147,6 +157,7 @@ export async function submitPublicBookingAction(
       phone,
       address,
       petName,
+      petType,
     },
   };
 }

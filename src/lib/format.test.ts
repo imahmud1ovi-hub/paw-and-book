@@ -10,6 +10,7 @@ import {
   phoneToWhatsAppDigits,
   slugifyBusinessName,
 } from "./format.ts";
+import { isValidVideoDuration, normalizePetType } from "./pet-types.ts";
 
 test("computeAvailableSlots hides overlapping bookings and respects closing time", () => {
   const slots = computeAvailableSlots({
@@ -77,4 +78,19 @@ test("isValidEmail allows Gmail, Outlook/Hotmail, Yahoo, iCloud, and custom doma
   assert.equal(isValidEmail("bookings@happypaws.pt"), true);
   assert.equal(isValidEmail("not-an-email"), false);
   assert.equal(isValidEmail("missing@domain"), false);
+});
+
+test("normalizePetType defaults to Dog and trims custom types", () => {
+  assert.equal(normalizePetType(""), "Dog");
+  assert.equal(normalizePetType("  Cat  "), "Cat");
+  assert.equal(normalizePetType("Guinea pig"), "Guinea pig");
+});
+
+test("isValidVideoDuration enforces max 30 seconds", () => {
+  assert.equal(isValidVideoDuration(12.5), true);
+  assert.equal(isValidVideoDuration(30), true);
+  assert.equal(isValidVideoDuration(30.4), true);
+  assert.equal(isValidVideoDuration(31), false);
+  assert.equal(isValidVideoDuration(0), false);
+  assert.equal(isValidVideoDuration(-5), false);
 });

@@ -60,6 +60,7 @@ create table if not exists public.customers (
   address text not null default '',
   contact_note text not null default '',
   pet_name text not null,
+  pet_type text not null default 'Dog',
   vaccine_info text not null default '',
   allergies text not null default '',
   notes text not null default '',
@@ -80,6 +81,7 @@ create table if not exists public.bookings (
   price_at_booking numeric(10, 2) not null check (price_at_booking >= 0),
   phone text not null default '',
   address text not null default '',
+  pet_type text not null default 'Dog',
   status text not null default 'confirmed' check (status in ('confirmed', 'completed', 'cancelled')),
   payment_status text not null default 'unpaid' check (payment_status in ('unpaid', 'paid')),
   is_seen boolean not null default false,
@@ -258,6 +260,7 @@ create or replace function public.create_public_booking(
   p_address text,
   p_contact_note text,
   p_pet_name text,
+  p_pet_type text,
   p_vaccine_info text,
   p_allergies text,
   p_notes text
@@ -284,11 +287,14 @@ declare
   v_booking_id uuid;
   v_clean_phone text;
   v_phone_digits text;
+  v_clean_pet_type text;
   v_monthly_count integer;
 begin
   if trim(coalesce(p_owner_name, '')) = '' or trim(coalesce(p_pet_name, '')) = '' then
     raise exception 'Owner name and pet name are required.';
   end if;
+
+  v_clean_pet_type := coalesce(nullif(trim(coalesce(p_pet_type, '')), ''), 'Dog');
 
   v_clean_phone := trim(coalesce(p_phone, ''));
   v_phone_digits := regexp_replace(v_clean_phone, '[^0-9]', '', 'g');
@@ -370,6 +376,7 @@ begin
     address,
     contact_note,
     pet_name,
+    pet_type,
     vaccine_info,
     allergies,
     notes
@@ -381,6 +388,7 @@ begin
     trim(coalesce(p_address, '')),
     trim(coalesce(p_contact_note, '')),
     trim(p_pet_name),
+    v_clean_pet_type,
     trim(coalesce(p_vaccine_info, '')),
     trim(coalesce(p_allergies, '')),
     trim(coalesce(p_notes, ''))
@@ -397,6 +405,7 @@ begin
     price_at_booking,
     phone,
     address,
+    pet_type,
     status,
     payment_status,
     is_seen
@@ -411,6 +420,7 @@ begin
     v_service.price,
     v_clean_phone,
     trim(coalesce(p_address, '')),
+    v_clean_pet_type,
     'confirmed',
     'unpaid',
     false
@@ -429,7 +439,7 @@ end;
 $$;
 
 grant execute on function public.create_public_booking(
-  text, uuid, date, time, text, text, text, text, text, text, text, text
+  text, uuid, date, time, text, text, text, text, text, text, text, text, text
 ) to anon, authenticated;
 
 -- ============================================================================
@@ -685,3 +695,89 @@ end;
 $$;
 
 grant execute on function public.admin_delete_shop(uuid) to authenticated;
+
+-- ============================================================================
+-- Shop Media (Grooming Center Photos, Past Service Photos, and Max 1 Video <= 30s)
+-- ============================================================================
+create table if not exists public.business_media (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  category text not null check (category in ('center', 'service', 'video')),
+  media_type text not null check (media_type in ('image', 'video')),
+  storage_path text not null,
+  public_url text not null,
+  caption text not null default '',
+  duration_seconds numeric(5, 2) check (
+    duration_seconds is null or (duration_seconds > 0 and duration_seconds <= 30.5)
+  ),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_business_media_business_id
+  on public.business_media(business_id, created_at desc);
+
+create unique index if not exists idx_business_media_one_video_per_shop
+  on public.business_media(business_id)
+  where category = 'video';
+
+grant select on table public.business_media to anon;
+grant select, insert, update, delete on table public.business_media to authenticated;
+
+alter table public.business_media enable row level security;
+
+drop policy if exists "Public can view business media" on public.business_media;
+create policy "Public can view business media"
+  on public.business_media for select
+  using (true);
+
+drop policy if exists "Owners can manage own business media" on public.business_media;
+create policy "Owners can manage own business media"
+  on public.business_media for all
+  using (auth.uid() = business_id)
+  with check (auth.uid() = business_id);
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'shop-media',
+  'shop-media',
+  true,
+  41943040,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime']
+)
+on conflict (id) do update
+set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Public can view shop media files" on storage.objects;
+create policy "Public can view shop media files"
+  on storage.objects for select
+  using (bucket_id = 'shop-media');
+
+drop policy if exists "Owners can upload own shop media files" on storage.objects;
+create policy "Owners can upload own shop media files"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'shop-media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Owners can update own shop media files" on storage.objects;
+create policy "Owners can update own shop media files"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'shop-media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Owners can delete own shop media files" on storage.objects;
+create policy "Owners can delete own shop media files"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'shop-media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

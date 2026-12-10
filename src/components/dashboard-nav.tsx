@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarCheck,
+  Camera,
   Check,
   Clock,
   Copy,
@@ -30,6 +31,7 @@ const navItems = [
   { href: "/dashboard/services", label: "Services", icon: Scissors },
   { href: "/dashboard/hours", label: "Hours & Settings", icon: Clock },
   { href: "/dashboard/customers", label: "Customers & Pets", icon: Users },
+  { href: "/dashboard/media", label: "Photos & Video", icon: Camera },
   { href: "/billing", label: "Billing", icon: CreditCard },
 ];
 

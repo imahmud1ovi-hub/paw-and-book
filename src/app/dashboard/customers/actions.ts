@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { checkBusinessWriteAccess } from "@/lib/business";
 import { isValidInternationalPhone } from "@/lib/format";
+import { normalizePetType } from "@/lib/pet-types";
 
 export type CustomerActionState = {
   error?: string;
@@ -45,6 +46,7 @@ export async function createCustomerAction(
   const address = String(formData.get("address") ?? "").trim();
   const contactNote = String(formData.get("contactNote") ?? "").trim();
   const petName = String(formData.get("petName") ?? "").trim();
+  const petType = normalizePetType(String(formData.get("petType") ?? "Dog"));
   const vaccineInfo = String(formData.get("vaccineInfo") ?? "").trim();
   const allergies = String(formData.get("allergies") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
@@ -67,6 +69,7 @@ export async function createCustomerAction(
     address,
     contact_note: contactNote,
     pet_name: petName,
+    pet_type: petType,
     vaccine_info: vaccineInfo,
     allergies,
     notes,
@@ -104,6 +107,7 @@ export async function updateCustomerAction(
   const address = String(formData.get("address") ?? "").trim();
   const contactNote = String(formData.get("contactNote") ?? "").trim();
   const petName = String(formData.get("petName") ?? "").trim();
+  const petType = normalizePetType(String(formData.get("petType") ?? "Dog"));
   const vaccineInfo = String(formData.get("vaccineInfo") ?? "").trim();
   const allergies = String(formData.get("allergies") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
@@ -127,6 +131,7 @@ export async function updateCustomerAction(
       address,
       contact_note: contactNote,
       pet_name: petName,
+      pet_type: petType,
       vaccine_info: vaccineInfo,
       allergies,
       notes,

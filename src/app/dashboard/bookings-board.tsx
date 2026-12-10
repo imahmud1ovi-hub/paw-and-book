@@ -14,10 +14,12 @@ import {
   CircleDollarSign,
   Clock,
   Copy,
+  Filter,
   MapPin,
   MessageCircle,
   PawPrint,
   Phone,
+  RotateCcw,
   ShieldCheck,
   StickyNote,
   XCircle,
@@ -30,6 +32,7 @@ import {
   getMonthPrefix,
   getTodayDateString,
 } from "@/lib/format";
+import { PET_TYPE_OPTIONS } from "@/lib/pet-types";
 import { createClient } from "@/lib/supabase/client";
 import {
   markAllBookingsSeenAction,
@@ -62,6 +65,10 @@ export function BookingsBoard({
   const [paymentFilter, setPaymentFilter] = useState<"all" | "paid" | "unpaid">(
     "all"
   );
+  const [clientFilter, setClientFilter] = useState("");
+  const [petFilter, setPetFilter] = useState("");
+  const [petTypeFilter, setPetTypeFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
   const [locallySeenIds, setLocallySeenIds] = useState<Set<string>>(
@@ -136,7 +143,25 @@ export function BookingsBoard({
 
   const isMonthlyLimitHit = monthlyBookingsCount >= maxBookingsPerMonth;
 
+  const petTypeChoices = useMemo(() => {
+    const set = new Set<string>(PET_TYPE_OPTIONS);
+    for (const b of bookings) {
+      const t = (b.pet_type || b.customer?.pet_type || "").trim();
+      if (t) set.add(t);
+    }
+    return Array.from(set);
+  }, [bookings]);
+
+  const hasActiveSearchFilters =
+    clientFilter.trim() !== "" ||
+    petFilter.trim() !== "" ||
+    petTypeFilter !== "all" ||
+    dateFilter !== "";
+
   const dateFiltered = useMemo(() => {
+    if (dateFilter) {
+      return bookings.filter((b) => b.booking_date === dateFilter);
+    }
     if (tab === "today") {
       return bookings.filter((b) => b.booking_date === today);
     }
@@ -144,12 +169,51 @@ export function BookingsBoard({
       return bookings.filter((b) => b.booking_date > today);
     }
     return bookings;
-  }, [bookings, tab, today]);
+  }, [bookings, tab, today, dateFilter]);
 
   const visibleBookings = useMemo(() => {
-    if (paymentFilter === "all") return dateFiltered;
-    return dateFiltered.filter((b) => b.payment_status === paymentFilter);
-  }, [dateFiltered, paymentFilter]);
+    const clientQ = clientFilter.trim().toLowerCase();
+    const clientDigits = clientQ.replace(/\D/g, "");
+    const petQ = petFilter.trim().toLowerCase();
+
+    return dateFiltered.filter((b) => {
+      if (paymentFilter !== "all" && b.payment_status !== paymentFilter) {
+        return false;
+      }
+
+      if (clientQ) {
+        const ownerName = (b.customer?.owner_name ?? "").toLowerCase();
+        const phone = (b.phone || b.customer?.phone || "").toLowerCase();
+        const phoneDigits = phone.replace(/\D/g, "");
+        const matchesClient =
+          ownerName.includes(clientQ) ||
+          phone.includes(clientQ) ||
+          (clientDigits.length > 0 && phoneDigits.includes(clientDigits));
+        if (!matchesClient) return false;
+      }
+
+      if (petQ) {
+        const petName = (b.customer?.pet_name ?? "").toLowerCase();
+        const petType = (b.pet_type || b.customer?.pet_type || "").toLowerCase();
+        if (!petName.includes(petQ) && !petType.includes(petQ)) return false;
+      }
+
+      if (petTypeFilter !== "all") {
+        const petType = (b.pet_type || b.customer?.pet_type || "Dog").toLowerCase();
+        if (petType !== petTypeFilter.toLowerCase()) return false;
+      }
+
+      return true;
+    });
+  }, [dateFiltered, paymentFilter, clientFilter, petFilter, petTypeFilter]);
+
+  function clearFilters() {
+    setClientFilter("");
+    setPetFilter("");
+    setPetTypeFilter("all");
+    setDateFilter("");
+    setPaymentFilter("all");
+  }
 
   const summary = useMemo(() => {
     const active = dateFiltered.filter((b) => b.status !== "cancelled");
@@ -329,7 +393,7 @@ export function BookingsBoard({
         </div>
 
         <div className="inline-flex items-center gap-1.5 text-xs">
-          <span className="text-stone-500 font-medium">Filter:</span>
+          <span className="text-stone-500 font-medium">Payment:</span>
           {(["all", "unpaid", "paid"] as const).map((status) => (
             <button
               key={status}
@@ -346,6 +410,100 @@ export function BookingsBoard({
           ))}
         </div>
       </div>
+
+      {/* Filter by Client, Pet, Pet Type, and Date */}
+      <section className="bg-white rounded-2xl border border-stone-200/80 p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-stone-600">
+            <Filter className="h-3.5 w-3.5 text-teal-600" />
+            Filter bookings
+          </span>
+          {hasActiveSearchFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Clear filters
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label
+              htmlFor="filter-client"
+              className="block text-[11px] font-semibold text-stone-500 mb-1"
+            >
+              Client (name or phone)
+            </label>
+            <input
+              id="filter-client"
+              type="text"
+              value={clientFilter}
+              onChange={(e) => setClientFilter(e.target.value)}
+              placeholder="e.g. Amina or +351..."
+              className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="filter-pet"
+              className="block text-[11px] font-semibold text-stone-500 mb-1"
+            >
+              Pet name
+            </label>
+            <input
+              id="filter-pet"
+              type="text"
+              value={petFilter}
+              onChange={(e) => setPetFilter(e.target.value)}
+              placeholder="e.g. Milo"
+              className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="filter-pet-type"
+              className="block text-[11px] font-semibold text-stone-500 mb-1"
+            >
+              Pet type
+            </label>
+            <select
+              id="filter-pet-type"
+              value={petTypeFilter}
+              onChange={(e) => setPetTypeFilter(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-stone-900 focus:bg-white focus:border-teal-600 focus:outline-none"
+            >
+              <option value="all">All pet types</option>
+              {petTypeChoices.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="filter-date"
+              className="block text-[11px] font-semibold text-stone-500 mb-1"
+            >
+              Specific date
+            </label>
+            <input
+              id="filter-date"
+              type="date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-stone-900 focus:bg-white focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+        </div>
+      </section>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -395,7 +553,9 @@ export function BookingsBoard({
       <section className="bg-white rounded-2xl border border-stone-200/80 shadow-xs overflow-hidden">
         <div className="px-5 sm:px-6 py-4 border-b border-stone-100 flex items-center justify-between">
           <h2 className="text-base font-bold text-stone-900">
-            {tab === "today"
+            {dateFilter
+              ? `Bookings on ${dateFilter}`
+              : tab === "today"
               ? "Today's schedule"
               : tab === "upcoming"
               ? "Upcoming schedule"
@@ -509,6 +669,11 @@ export function BookingsBoard({
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-800">
                               <PawPrint className="h-3 w-3" />
                               {booking.customer.pet_name}
+                            </span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-stone-100 border border-stone-200 text-xs font-semibold text-stone-700">
+                              {booking.pet_type ||
+                                booking.customer.pet_type ||
+                                "Dog"}
                             </span>
                           </div>
 
