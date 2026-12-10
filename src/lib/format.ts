@@ -1,7 +1,36 @@
+export const SUPPORTED_CURRENCIES = [
+  { code: "USD", label: "USD ($)" },
+  { code: "BDT", label: "BDT (৳)" },
+  { code: "EUR", label: "EUR (€)" },
+  { code: "INR", label: "INR (₹)" },
+  { code: "AED", label: "AED (د.إ)" },
+] as const;
+
+export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number]["code"];
+
+export function isSupportedCurrency(code: string): code is SupportedCurrency {
+  return SUPPORTED_CURRENCIES.some((c) => c.code === code.toUpperCase());
+}
+
 export function formatPrice(amount: number, currency = "USD"): string {
   const safeAmount = Number.isFinite(amount) ? amount : 0;
-  if (currency.toUpperCase() === "BDT") {
+  const code = currency.toUpperCase();
+
+  if (code === "BDT") {
     return `৳${safeAmount.toLocaleString("en-BD", {
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
+  if (code === "INR") {
+    return `₹${safeAmount.toLocaleString("en-IN", {
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
+  if (code === "AED") {
+    return `AED ${safeAmount.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
   }
@@ -9,11 +38,11 @@ export function formatPrice(amount: number, currency = "USD"): string {
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: currency.toUpperCase(),
+      currency: code,
       maximumFractionDigits: 2,
     }).format(safeAmount);
   } catch {
-    return `${currency} ${safeAmount}`;
+    return `${code} ${safeAmount}`;
   }
 }
 

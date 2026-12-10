@@ -42,10 +42,21 @@ function formatTime12h(timeStr: string): string {
 }
 
 function formatPrice(amount: number, currency: string): string {
-  if ((currency ?? "USD").toUpperCase() === "BDT") {
-    return `৳${Number(amount).toLocaleString("en-BD", { maximumFractionDigits: 2 })}`;
+  const code = (currency ?? "USD").toUpperCase();
+  const num = Number(amount);
+  if (code === "BDT") {
+    return `৳${num.toLocaleString("en-BD", { maximumFractionDigits: 2 })}`;
   }
-  return `$${Number(amount).toFixed(2)}`;
+  if (code === "INR") {
+    return `₹${num.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  }
+  if (code === "EUR") {
+    return `€${num.toFixed(2)}`;
+  }
+  if (code === "AED") {
+    return `AED ${num.toFixed(2)}`;
+  }
+  return `$${num.toFixed(2)}`;
 }
 
 function escapeHtml(text: string): string {

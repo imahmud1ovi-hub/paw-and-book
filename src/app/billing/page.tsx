@@ -199,7 +199,7 @@ export default async function BillingPage() {
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-teal-600 shrink-0" />
-              USD ($) or BDT (৳) display per shop
+              Multi-currency support (USD, BDT, EUR, INR, AED)
             </li>
           </ul>
 

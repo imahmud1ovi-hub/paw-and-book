@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Mail } from "lucide-react";
 import { DAY_NAMES, type Business, type WorkingHour } from "@/types/database";
-import { toTimeInputValue } from "@/lib/format";
+import { SUPPORTED_CURRENCIES, toTimeInputValue } from "@/lib/format";
 import { getEffectiveNotificationEmail } from "@/lib/subscription";
 import {
   saveWorkingHoursAction,
@@ -225,8 +225,11 @@ export function HoursAndSettingsForm({
                 defaultValue={business.currency}
                 className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm bg-white text-stone-900 disabled:opacity-50"
               >
-                <option value="USD">USD ($)</option>
-                <option value="BDT">BDT (৳)</option>
+                {SUPPORTED_CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

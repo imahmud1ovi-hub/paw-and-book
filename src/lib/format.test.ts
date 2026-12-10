@@ -33,10 +33,13 @@ test("computeAvailableSlots returns empty list if service is longer than open wi
   assert.deepEqual(slots, []);
 });
 
-test("formatPrice defaults to USD and supports BDT", () => {
+test("formatPrice defaults to USD and supports BDT, EUR, INR, AED", () => {
   assert.equal(formatPrice(45), "$45.00");
   assert.equal(formatPrice(25, "USD"), "$25.00");
   assert.equal(formatPrice(1500, "BDT"), "৳1,500");
+  assert.equal(formatPrice(30, "EUR"), "€30.00");
+  assert.equal(formatPrice(1200, "INR"), "₹1,200");
+  assert.equal(formatPrice(150, "AED"), "AED 150.00");
 });
 
 test("formatTime12h converts 24h strings cleanly", () => {

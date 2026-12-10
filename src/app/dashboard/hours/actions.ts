@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { checkBusinessWriteAccess } from "@/lib/business";
-import { isValidEmail } from "@/lib/format";
+import { isSupportedCurrency, isValidEmail } from "@/lib/format";
 
 export type HoursActionState = {
   error?: string;
@@ -104,8 +104,7 @@ export async function updateShopSettingsAction(
     finalNotificationEmail = rawNotificationEmail;
   }
 
-  const allowedCurrencies = ["USD", "BDT"];
-  const safeCurrency = allowedCurrencies.includes(currency) ? currency : "USD";
+  const safeCurrency = isSupportedCurrency(currency) ? currency : "USD";
 
   const { error } = await supabase
     .from("businesses")
