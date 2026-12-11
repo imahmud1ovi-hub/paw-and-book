@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   buildTelegramBookingAlert,
   buildTelegramDeepLink,
+  buildTelegramStartCommand,
+  buildTelegramWebLink,
   extractStartCodeFromTelegramText,
   sanitizeBotUsername,
 } from "./telegram.ts";
@@ -14,6 +16,14 @@ test("sanitizeBotUsername and buildTelegramDeepLink build clean https://t.me/<bo
     "https://t.me/PawAndBookBot?start=pb_abc123456789"
   );
   assert.equal(buildTelegramDeepLink("", "pb_abc123456789"), "");
+  assert.equal(
+    buildTelegramWebLink("@PawAndBookBot", "pb_abc123456789"),
+    "https://web.telegram.org/k/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3DPawAndBookBot%26start%3Dpb_abc123456789"
+  );
+  assert.equal(
+    buildTelegramStartCommand("pb_abc123456789"),
+    "/start pb_abc123456789"
+  );
 });
 
 test("extractStartCodeFromTelegramText extracts valid one-time link codes and rejects plain /start", () => {

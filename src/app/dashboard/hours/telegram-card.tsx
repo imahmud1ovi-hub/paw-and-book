@@ -1,12 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
+  Globe,
   RefreshCw,
   Send,
+  Smartphone,
   Unlink,
 } from "lucide-react";
 import type { Business } from "@/types/database";
@@ -28,22 +32,62 @@ export function TelegramSettingsCard({
 }) {
   const router = useRouter();
   const [connectUrl, setConnectUrl] = useState<string | null>(null);
+  const [webConnectUrl, setWebConnectUrl] = useState<string | null>(null);
+  const [startCommand, setStartCommand] = useState<string | null>(null);
+  const [resolvedBot, setResolvedBot] = useState<string>(botUsername);
+  const [copiedCommand, setCopiedCommand] = useState(false);
   const [feedback, setFeedback] = useState<TelegramActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const isConnected = Boolean(business.telegram_chat_id);
 
+  // Auto-poll every 4s while a fresh link is active so Settings flips to Connected automatically
+  useEffect(() => {
+    if (isConnected || !connectUrl) return;
+    let ticks = 0;
+    const timer = window.setInterval(() => {
+      ticks += 1;
+      router.refresh();
+      if (ticks >= 45) {
+        window.clearInterval(timer);
+      }
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [isConnected, connectUrl, router]);
+
   function handleConnect() {
     if (isReadOnly) return;
     setFeedback(null);
+    setCopiedCommand(false);
     startTransition(async () => {
       const res = await generateTelegramLinkAction();
       setFeedback(res);
       if (res.connectUrl) {
         setConnectUrl(res.connectUrl);
-        window.open(res.connectUrl, "_blank", "noopener,noreferrer");
+        setWebConnectUrl(res.webConnectUrl ?? null);
+        setStartCommand(res.startCommand ?? null);
+        if (res.botUsername) setResolvedBot(res.botUsername);
       }
     });
+  }
+
+  async function handleCopyCommand() {
+    if (!startCommand) return;
+    try {
+      await navigator.clipboard.writeText(startCommand);
+      setCopiedCommand(true);
+      window.setTimeout(() => setCopiedCommand(false), 2500);
+    } catch {
+      // Fallback for restricted clipboard contexts
+      const el = document.createElement("textarea");
+      el.value = startCommand;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      document.body.removeChild(el);
+      setCopiedCommand(true);
+      window.setTimeout(() => setCopiedCommand(false), 2500);
+    }
   }
 
   function handleSendTest() {
@@ -66,6 +110,8 @@ export function TelegramSettingsCard({
     }
     setFeedback(null);
     setConnectUrl(null);
+    setWebConnectUrl(null);
+    setStartCommand(null);
     startTransition(async () => {
       const res = await disconnectTelegramAction();
       setFeedback(res);
@@ -183,20 +229,12 @@ export function TelegramSettingsCard({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-sm font-semibold transition cursor-pointer shadow-xs"
               >
                 <Send className="h-4 w-4" />
-                {isPending ? "Generating link..." : "Connect Telegram"}
+                {isPending
+                  ? "Generating link..."
+                  : connectUrl
+                    ? "Generate Fresh Link"
+                    : "Connect Telegram"}
               </button>
-            )}
-
-            {connectUrl && (
-              <a
-                href={connectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 text-sm font-semibold transition"
-              >
-                Open Telegram &amp; Press Start
-                <ExternalLink className="h-4 w-4" />
-              </a>
             )}
 
             <button
@@ -209,10 +247,82 @@ export function TelegramSettingsCard({
             </button>
           </div>
 
-          <p className="text-xs text-stone-500">
-            Click <strong>Connect Telegram</strong>, tap <strong>Start</strong>{" "}
-            inside Telegram, then click <strong>Refresh status</strong> here.
-          </p>
+          {connectUrl && (
+            <div className="rounded-xl bg-sky-50/70 border border-sky-200 p-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={connectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold transition"
+                >
+                  <Smartphone className="h-4 w-4" />
+                  Open Telegram App (Phone / Desktop)
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+
+                {webConnectUrl && (
+                  <a
+                    href={webConnectUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-sky-300 bg-white hover:bg-sky-50 text-sky-900 text-sm font-semibold transition"
+                  >
+                    <Globe className="h-4 w-4 text-sky-600" />
+                    Open in Telegram Web (PC Browser)
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
+              </div>
+
+              {startCommand && (
+                <div className="rounded-lg bg-white border border-sky-200/80 p-3 space-y-2">
+                  <p className="text-xs text-stone-600">
+                    <strong>On PC / Telegram Web?</strong> Click{" "}
+                    <strong>Open in Telegram Web</strong> above and tap{" "}
+                    <strong>Start</strong>. If Telegram Web opens without a
+                    Start button, copy and send this message to{" "}
+                    <strong>@{resolvedBot || "PawAndBookBot"}</strong>:
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <code className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-stone-100 text-stone-900 text-xs font-mono select-all">
+                      {startCommand}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={handleCopyCommand}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition cursor-pointer"
+                    >
+                      {copiedCommand ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy command
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <p className="text-xs text-sky-900/80">
+                Waiting for Telegram confirmation… this page updates
+                automatically once you press Start or send the command.
+              </p>
+            </div>
+          )}
+
+          {!connectUrl && (
+            <p className="text-xs text-stone-500">
+              Click <strong>Connect Telegram</strong> to get links for both{" "}
+              <strong>Telegram App</strong> (phone/desktop) and{" "}
+              <strong>Telegram Web</strong> (PC browser).
+            </p>
+          )}
         </div>
       )}
     </section>

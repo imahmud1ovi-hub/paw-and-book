@@ -17,6 +17,22 @@ export function buildTelegramDeepLink(
   return `https://t.me/${cleanBot}?start=${cleanCode}`;
 }
 
+export function buildTelegramWebLink(
+  botUsername: string,
+  linkCode: string
+): string {
+  const cleanBot = sanitizeBotUsername(botUsername);
+  const cleanCode = linkCode.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!cleanBot || !cleanCode) return "";
+  const tgAddr = `tg://resolve?domain=${cleanBot}&start=${cleanCode}`;
+  return `https://web.telegram.org/k/#?tgaddr=${encodeURIComponent(tgAddr)}`;
+}
+
+export function buildTelegramStartCommand(linkCode: string): string {
+  const cleanCode = linkCode.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+  return cleanCode ? `/start ${cleanCode}` : "";
+}
+
 export function extractStartCodeFromTelegramText(text: string): string | null {
   const match = text.trim().match(/^\/start(?:@[a-zA-Z0-9_]+)?\s+([a-zA-Z0-9_-]{8,64})$/);
   return match ? match[1] : null;

@@ -4,12 +4,20 @@ import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { checkBusinessWriteAccess } from "@/lib/business";
-import { buildTelegramDeepLink, sanitizeBotUsername } from "@/lib/telegram";
+import {
+  buildTelegramDeepLink,
+  buildTelegramStartCommand,
+  buildTelegramWebLink,
+  sanitizeBotUsername,
+} from "@/lib/telegram";
 
 export type TelegramActionResult = {
   error?: string;
   success?: string;
   connectUrl?: string;
+  webConnectUrl?: string;
+  startCommand?: string;
+  botUsername?: string;
   linkCode?: string;
 };
 
@@ -55,11 +63,16 @@ export async function generateTelegramLinkAction(): Promise<TelegramActionResult
   }
 
   const connectUrl = buildTelegramDeepLink(botUsername, code);
+  const webConnectUrl = buildTelegramWebLink(botUsername, code);
+  const startCommand = buildTelegramStartCommand(code);
   return {
     connectUrl,
+    webConnectUrl,
+    startCommand,
+    botUsername,
     linkCode: code,
     success:
-      "One-time link ready (valid for 15 minutes). Tap 'Open Telegram' and press Start!",
+      "One-time link ready (valid for 15 minutes). Choose Telegram App (phone/desktop) or Telegram Web (PC browser) below!",
   };
 }
 
