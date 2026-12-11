@@ -70,6 +70,16 @@ export function HoursAndSettingsForm({
   const existingSocials = business.social_links ?? {};
 
   const [shopName, setShopName] = useState(business.name);
+  const [ownerName, setOwnerName] = useState(business.owner_name ?? "");
+  const [country, setCountry] = useState(business.country ?? "");
+  const [regionCity, setRegionCity] = useState(business.region_city ?? "");
+  const [area, setArea] = useState(business.area ?? "");
+  const [publicListingOptIn, setPublicListingOptIn] = useState(
+    Boolean(business.public_listing_opt_in)
+  );
+  const [publishPhoneOptIn, setPublishPhoneOptIn] = useState(
+    Boolean(business.publish_phone_opt_in)
+  );
   const [currency, setCurrency] = useState(business.currency || "USD");
   const [notificationEmail, setNotificationEmail] = useState(effectiveEmail);
   const [shopPhone, setShopPhone] = useState(business.shop_phone ?? "");
@@ -99,6 +109,12 @@ export function HoursAndSettingsForm({
 
   useEffect(() => {
     setShopName(business.name);
+    setOwnerName(business.owner_name ?? "");
+    setCountry(business.country ?? "");
+    setRegionCity(business.region_city ?? "");
+    setArea(business.area ?? "");
+    setPublicListingOptIn(Boolean(business.public_listing_opt_in));
+    setPublishPhoneOptIn(Boolean(business.publish_phone_opt_in));
     setCurrency(business.currency || "USD");
     setNotificationEmail(getEffectiveNotificationEmail(business));
     setShopPhone(business.shop_phone ?? "");
@@ -478,7 +494,7 @@ export function HoursAndSettingsForm({
 
         <form action={shopFormAction} className="mt-4 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div className="sm:col-span-8">
+            <div className="sm:col-span-5">
               <label
                 htmlFor="shop-name"
                 className="block text-xs font-semibold text-stone-700 mb-1"
@@ -499,6 +515,25 @@ export function HoursAndSettingsForm({
 
             <div className="sm:col-span-4">
               <label
+                htmlFor="shop-owner-name"
+                className="block text-xs font-semibold text-stone-700 mb-1"
+              >
+                Owner name
+              </label>
+              <input
+                id="shop-owner-name"
+                name="ownerName"
+                type="text"
+                disabled={isReadOnly}
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                placeholder="e.g. Amina Rahman"
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 disabled:opacity-50"
+              />
+            </div>
+
+            <div className="sm:col-span-3">
+              <label
                 htmlFor="shop-currency"
                 className="block text-xs font-semibold text-stone-700 mb-1"
               >
@@ -518,6 +553,106 @@ export function HoursAndSettingsForm({
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          {/* Location (Country / City / Area — no exact GPS) + Public Directory Privacy Opt-ins */}
+          <div className="rounded-xl bg-teal-50/50 border border-teal-200/80 p-4 space-y-3">
+            <div className="text-xs font-bold text-teal-950">
+              Location &amp; Public Directory Privacy (no exact GPS)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label
+                  htmlFor="shop-country"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  Country
+                </label>
+                <input
+                  id="shop-country"
+                  name="country"
+                  type="text"
+                  disabled={isReadOnly}
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  placeholder="e.g. Bangladesh, Portugal"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 disabled:opacity-50"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="shop-region-city"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  Region / City
+                </label>
+                <input
+                  id="shop-region-city"
+                  name="regionCity"
+                  type="text"
+                  disabled={isReadOnly}
+                  value={regionCity}
+                  onChange={(e) => setRegionCity(e.target.value)}
+                  placeholder="e.g. Dhaka, Lisbon"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 disabled:opacity-50"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="shop-area"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  Area / Neighborhood
+                </label>
+                <input
+                  id="shop-area"
+                  name="area"
+                  type="text"
+                  disabled={isReadOnly}
+                  value={area}
+                  onChange={(e) => setArea(e.target.value)}
+                  placeholder="e.g. Banani, Chiado"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 disabled:opacity-50"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-1 text-xs text-stone-700">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  name="publicListingOptIn"
+                  disabled={isReadOnly}
+                  checked={publicListingOptIn}
+                  onChange={(e) => setPublicListingOptIn(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-stone-300 text-teal-600 focus:ring-teal-600 disabled:opacity-50"
+                />
+                <span>
+                  <strong>List my shop in the public /providers directory</strong>{" "}
+                  (default OFF). Shows shop name, city/area, services, starting
+                  price, photos, and your Book link — never your personal email
+                  or exact home address.
+                </span>
+              </label>
+
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  name="publishPhoneOptIn"
+                  disabled={isReadOnly}
+                  checked={publishPhoneOptIn}
+                  onChange={(e) => setPublishPhoneOptIn(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-stone-300 text-teal-600 focus:ring-teal-600 disabled:opacity-50"
+                />
+                <span>
+                  <strong>Show my public shop phone on the /providers directory</strong>{" "}
+                  (default OFF). Leave OFF to hide your phone on the directory
+                  listing.
+                </span>
+              </label>
             </div>
           </div>
 

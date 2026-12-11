@@ -15,9 +15,9 @@ export function SignUpForm() {
   );
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-2xl border border-stone-200/80 shadow-sm p-6 sm:p-8">
-        <div className="flex items-center gap-2 mb-6">
+    <div className="min-h-screen flex items-center justify-center p-4 py-8">
+      <div className="max-w-lg w-full bg-white rounded-2xl border border-stone-200/80 shadow-sm p-6 sm:p-8">
+        <div className="flex items-center gap-2 mb-5">
           <Link
             href="/"
             className="flex items-center gap-2 font-bold text-lg text-stone-900"
@@ -50,31 +50,102 @@ export function SignUpForm() {
           </div>
         )}
 
-        <form action={formAction} className="mt-6 space-y-4">
-          <div>
-            <label
-              htmlFor="businessName"
-              className="block text-sm font-medium text-stone-700 mb-1"
-            >
-              Shop / Business name
-            </label>
-            <input
-              id="businessName"
-              name="businessName"
-              type="text"
-              required
-              autoComplete="organization"
-              placeholder="e.g. Happy Paws Grooming"
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            />
+        <form action={formAction} className="mt-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="businessName"
+                className="block text-xs font-semibold text-stone-700 mb-1"
+              >
+                Shop / Business name *
+              </label>
+              <input
+                id="businessName"
+                name="businessName"
+                type="text"
+                required
+                autoComplete="organization"
+                placeholder="e.g. Happy Paws Grooming"
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="ownerName"
+                className="block text-xs font-semibold text-stone-700 mb-1"
+              >
+                Owner name
+              </label>
+              <input
+                id="ownerName"
+                name="ownerName"
+                type="text"
+                autoComplete="name"
+                placeholder="e.g. Amina Rahman"
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label
+                htmlFor="country"
+                className="block text-xs font-semibold text-stone-700 mb-1"
+              >
+                Country
+              </label>
+              <input
+                id="country"
+                name="country"
+                type="text"
+                autoComplete="country-name"
+                placeholder="e.g. Bangladesh"
+                className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="regionCity"
+                className="block text-xs font-semibold text-stone-700 mb-1"
+              >
+                City / Region
+              </label>
+              <input
+                id="regionCity"
+                name="regionCity"
+                type="text"
+                autoComplete="address-level2"
+                placeholder="e.g. Dhaka"
+                className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="area"
+                className="block text-xs font-semibold text-stone-700 mb-1"
+              >
+                Area (no exact GPS)
+              </label>
+              <input
+                id="area"
+                name="area"
+                type="text"
+                placeholder="e.g. Banani"
+                className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              />
+            </div>
           </div>
 
           <div>
             <label
               htmlFor="email"
-              className="block text-sm font-medium text-stone-700 mb-1"
+              className="block text-xs font-semibold text-stone-700 mb-1"
             >
-              Business email
+              Business email *
             </label>
             <input
               id="email"
@@ -90,9 +161,9 @@ export function SignUpForm() {
           <div>
             <label
               htmlFor="password"
-              className="block text-sm font-medium text-stone-700 mb-1"
+              className="block text-xs font-semibold text-stone-700 mb-1"
             >
-              Password
+              Password *
             </label>
             <div className="relative">
               <input
@@ -118,6 +189,60 @@ export function SignUpForm() {
                 )}
               </button>
             </div>
+          </div>
+
+          {/* Provider Consent + Optional Public Listing Opt-in (default OFF) */}
+          <div className="rounded-xl bg-stone-50 border border-stone-200/80 p-3.5 space-y-2.5 text-xs text-stone-700">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                name="providerConsent"
+                required
+                className="mt-0.5 h-4 w-4 rounded border-stone-300 text-teal-600 focus:ring-teal-600 shrink-0"
+              />
+              <span>
+                I agree to the{" "}
+                <Link
+                  href="/privacy"
+                  target="_blank"
+                  className="font-semibold text-teal-700 underline"
+                >
+                  Privacy Policy
+                </Link>{" "}
+                and{" "}
+                <Link
+                  href="/terms"
+                  target="_blank"
+                  className="font-semibold text-teal-700 underline"
+                >
+                  Terms
+                </Link>
+                , and consent to Paw&amp;Book team admin access (audited &amp;
+                masked) for account support, billing, and privacy requests. *
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                name="publicListingOptIn"
+                defaultChecked={false}
+                className="mt-0.5 h-4 w-4 rounded border-stone-300 text-teal-600 focus:ring-teal-600 shrink-0"
+              />
+              <span>
+                <strong>Optional:</strong> List my shop in the public Paw&amp;Book{" "}
+                <Link
+                  href="/providers"
+                  target="_blank"
+                  className="font-semibold text-teal-700 underline"
+                >
+                  /providers
+                </Link>{" "}
+                directory (shows only shop name, city/area, services, starting
+                price &amp; photos — never your personal email or exact home
+                address; you can turn this ON/OFF anytime in Settings).
+              </span>
+            </label>
           </div>
 
           <button

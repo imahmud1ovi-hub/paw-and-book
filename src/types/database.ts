@@ -19,7 +19,14 @@ export type Business = {
   slug: string;
   currency: string;
   owner_email: string;
+  owner_name?: string;
   notification_email: string;
+  country?: string;
+  region_city?: string;
+  area?: string;
+  public_listing_opt_in?: boolean;
+  publish_phone_opt_in?: boolean;
+  provider_consent_accepted_at?: string | null;
   logo_url?: string;
   shop_phone?: string;
   map_address?: string;
@@ -99,6 +106,7 @@ export type Customer = {
   business_id: string;
   owner_name: string;
   phone: string;
+  email?: string;
   address: string;
   contact_note: string;
   pet_name: string;

@@ -17,6 +17,7 @@ import {
   hasRoomEligibleServices,
   sanitizeExternalUrl,
 } from "@/lib/fostering";
+import { formatAggregateCountLabel } from "@/lib/directory-privacy";
 import { SetupNotice } from "@/components/setup-notice";
 import {
   SHORT_DAY_NAMES,
@@ -104,6 +105,7 @@ export default async function PublicBookingPage({
     usageRes,
     mediaRes,
     roomsRes,
+    countsRes,
   ] = await Promise.all([
     supabase
       .from("services")
@@ -134,6 +136,7 @@ export default async function PublicBookingPage({
       .eq("is_active", true)
       .order("created_at", { ascending: true })
       .returns<BoardingRoom[]>(),
+    supabase.rpc("get_public_directory_counts"),
   ]);
 
   const activeServices = services ?? [];
@@ -160,6 +163,38 @@ export default async function PublicBookingPage({
     { label: "YouTube", url: sanitizeExternalUrl(socials.youtube) },
     { label: "Website", url: sanitizeExternalUrl(socials.website) },
   ].filter((s) => Boolean(s.url));
+
+  // Aggregate provider count only (privacy-safe: never exposes other shops' private details)
+  const directoryCounts = (countsRes.data ?? []) as Array<{
+    country: string;
+    region_city: string;
+    provider_count: number;
+  }>;
+  const shopCity = (business.region_city ?? "").trim();
+  const shopCountry = (business.country ?? "").trim();
+  const matchingLocationRow =
+    shopCity || shopCountry
+      ? directoryCounts.find(
+          (row) =>
+            row.country.trim().toLowerCase() === shopCountry.toLowerCase() &&
+            row.region_city.trim().toLowerCase() === shopCity.toLowerCase()
+        )
+      : null;
+  const totalActiveProviders = directoryCounts.reduce(
+    (sum, r) => sum + Number(r.provider_count ?? 0),
+    0
+  );
+  const aggregateBadgeText = matchingLocationRow
+    ? formatAggregateCountLabel({
+        count: Number(matchingLocationRow.provider_count),
+        regionCity: shopCity,
+        country: shopCountry,
+      })
+    : formatAggregateCountLabel({
+        count: totalActiveProviders,
+        regionCity: shopCity,
+        country: shopCountry,
+      });
 
   return (
     <div className="min-h-screen py-8 px-4">
@@ -288,21 +323,34 @@ export default async function PublicBookingPage({
           />
         )}
 
-        <footer className="text-center text-xs text-stone-400 pt-2 flex items-center justify-center gap-3">
-          <span>
-            Powered by{" "}
-            <Link href="/" className="hover:text-stone-600 underline">
-              Paw&amp;Book
+        <footer className="text-center text-xs text-stone-400 pt-2 space-y-2">
+          {totalActiveProviders > 0 && (
+            <div>
+              <Link
+                href="/providers"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-stone-200 text-stone-600 hover:border-teal-300 hover:text-teal-800 font-medium transition"
+              >
+                <PawPrint className="h-3 w-3 text-teal-600" />
+                {aggregateBadgeText} • Browse directory
+              </Link>
+            </div>
+          )}
+          <div className="flex items-center justify-center gap-3">
+            <span>
+              Powered by{" "}
+              <Link href="/" className="hover:text-stone-600 underline">
+                Paw&amp;Book
+              </Link>
+            </span>
+            <span>•</span>
+            <Link href="/privacy" className="hover:text-stone-600 underline">
+              Privacy
             </Link>
-          </span>
-          <span>•</span>
-          <Link href="/privacy" className="hover:text-stone-600 underline">
-            Privacy
-          </Link>
-          <span>•</span>
-          <Link href="/terms" className="hover:text-stone-600 underline">
-            Terms
-          </Link>
+            <span>•</span>
+            <Link href="/terms" className="hover:text-stone-600 underline">
+              Terms
+            </Link>
+          </div>
         </footer>
       </div>
     </div>

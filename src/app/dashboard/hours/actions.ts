@@ -88,6 +88,12 @@ export async function updateShopSettingsAction(
   }
 
   const name = String(formData.get("name") ?? "").trim();
+  const ownerName = String(formData.get("ownerName") ?? "").trim();
+  const country = String(formData.get("country") ?? "").trim();
+  const regionCity = String(formData.get("regionCity") ?? "").trim();
+  const area = String(formData.get("area") ?? "").trim();
+  const publicListingOptIn = formData.get("publicListingOptIn") === "on";
+  const publishPhoneOptIn = formData.get("publishPhoneOptIn") === "on";
   const currency = String(formData.get("currency") ?? "USD")
     .trim()
     .toUpperCase();
@@ -155,6 +161,12 @@ export async function updateShopSettingsAction(
     .from("businesses")
     .update({
       name,
+      owner_name: ownerName,
+      country,
+      region_city: regionCity,
+      area,
+      public_listing_opt_in: publicListingOptIn,
+      publish_phone_opt_in: publishPhoneOptIn,
       currency: safeCurrency,
       notification_email: finalNotificationEmail,
       shop_phone: shopPhone,
@@ -171,6 +183,9 @@ export async function updateShopSettingsAction(
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/hours");
   revalidatePath("/dashboard/services");
+  revalidatePath("/providers");
+  revalidatePath("/admin");
+  revalidatePath("/admin/providers");
   revalidatePath(`/book/${access.business.slug}`);
   return {
     success: `Shop profile saved! Currency: ${safeCurrency} • Alerts: ${finalNotificationEmail}.`,

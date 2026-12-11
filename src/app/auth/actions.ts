@@ -47,8 +47,14 @@ export async function signUpAction(
   formData: FormData
 ): Promise<AuthActionState> {
   const businessName = String(formData.get("businessName") ?? "").trim();
+  const ownerName = String(formData.get("ownerName") ?? "").trim();
+  const country = String(formData.get("country") ?? "").trim();
+  const regionCity = String(formData.get("regionCity") ?? "").trim();
+  const area = String(formData.get("area") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
+  const providerConsent = formData.get("providerConsent") === "on";
+  const publicListingOptIn = formData.get("publicListingOptIn") === "on";
 
   if (!businessName) {
     return { error: "Please enter your shop or business name." };
@@ -65,6 +71,12 @@ export async function signUpAction(
   if (password.length < 6) {
     return { error: "Password must be at least 6 characters long." };
   }
+  if (!providerConsent) {
+    return {
+      error:
+        "Please accept the Provider Consent, Privacy Policy, and Terms to create your shop account.",
+    };
+  }
 
   const origin = await getRequestOrigin();
   const supabase = await createClient();
@@ -76,6 +88,11 @@ export async function signUpAction(
       emailRedirectTo: `${origin}/auth/callback?next=/dashboard`,
       data: {
         business_name: businessName,
+        owner_name: ownerName,
+        country,
+        region_city: regionCity,
+        area,
+        public_listing_opt_in: publicListingOptIn,
       },
     },
   });

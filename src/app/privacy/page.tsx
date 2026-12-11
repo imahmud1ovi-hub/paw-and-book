@@ -78,16 +78,38 @@ export default function PrivacyPolicyPage() {
 
           <section className="space-y-2">
             <h2 className="text-base font-bold text-stone-900">
-              3. How pet owner data is protected
+              3. How pet owner data &amp; public directory privacy work
             </h2>
             <p>
-              Pet owner phone numbers, addresses, and pet care notes are stored
-              privately for the specific shop you booked with. Database Row
-              Level Security (RLS) ensures other shops and other booking
-              customers can never view your personal details. On public booking
-              pages, only open vs. taken time slots are checked — never customer
-              names, phone numbers, or addresses.
+              Pet owner phone numbers, emails, addresses, and pet care notes are
+              stored privately for the specific shop you booked with. Database
+              Row Level Security (RLS) ensures other shops and other booking
+              customers can never view your personal details.
             </p>
+            <ul className="list-disc list-inside space-y-1">
+              <li>
+                <strong>Aggregate provider counts only by default:</strong>{" "}
+                Public pages show only aggregate counts (such as &ldquo;X
+                providers in City, Country&rdquo;) without exposing private
+                business details.
+              </li>
+              <li>
+                <strong>Opt-in public directory (/providers):</strong> Shops
+                appear in the public directory only when the shop owner turns{" "}
+                <code>public_listing_opt_in</code> ON. Even then, only shop
+                name, city/area (never exact GPS or home address), services,
+                starting price, photos, and booking link are shown. Shop phone
+                numbers appear only if the owner also turns{" "}
+                <code>publish_phone_opt_in</code> ON. Personal emails are never
+                published.
+              </li>
+              <li>
+                <strong>Audited admin access:</strong> Paw&amp;Book platform
+                admins see masked phone numbers and emails by default; any
+                click-to-reveal, CSV export, or data deletion/export action is
+                recorded in an internal admin audit log.
+              </li>
+            </ul>
           </section>
 
           <section className="space-y-2">
@@ -121,12 +143,15 @@ export default function PrivacyPolicyPage() {
 
           <section className="space-y-2">
             <h2 className="text-base font-bold text-stone-900">
-              6. Data Deletion &amp; Contact
+              6. Data Export, Deletion &amp; Contact
             </h2>
             <p>
               Business owners can edit or delete customer records, photos, and
-              videos directly from their dashboard. To request account deletion
-              or ask any privacy question, email{" "}
+              videos directly from their dashboard. Pet owners and shop owners
+              can request a copy (JSON export) or permanent deletion of their
+              personal data at any time — Paw&amp;Book admins fulfill and log
+              these requests directly in our admin console. To submit a data
+              export or deletion request, email{" "}
               <a
                 href={`mailto:${supportEmail}`}
                 className="font-semibold text-teal-700 underline"

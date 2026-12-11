@@ -20,6 +20,7 @@ import {
 import type { Business, SubscriptionStatus } from "@/types/database";
 import { evaluateBusinessAccess } from "@/lib/subscription";
 import { logoutAction } from "@/app/auth/actions";
+import { AdminNav } from "./admin-nav";
 import {
   adminDeleteShopAction,
   adminExtendTrialAction,
@@ -153,41 +154,7 @@ export function AdminConsole({
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Admin Header */}
-      <header className="border-b border-stone-200 bg-stone-900 text-white sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500 text-white">
-              <Shield className="h-5 w-5" />
-            </span>
-            <div>
-              <div className="font-bold leading-tight">
-                Paw&amp;Book Team Admin
-              </div>
-              <div className="text-xs text-stone-400">{adminEmail}</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-800 transition"
-            >
-              <PawPrint className="h-3.5 w-3.5" />
-              Public site
-            </Link>
-            <form action={logoutAction}>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-800 transition cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Log out
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
+      <AdminNav adminEmail={adminEmail} />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Totals */}

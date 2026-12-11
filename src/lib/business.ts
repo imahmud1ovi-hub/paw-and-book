@@ -58,6 +58,15 @@ export async function ensureBusinessProfile(
 
   let created: Business | null = null;
 
+  const meta = user.user_metadata ?? {};
+  const ownerName =
+    typeof meta.owner_name === "string" ? meta.owner_name.trim() : "";
+  const country = typeof meta.country === "string" ? meta.country.trim() : "";
+  const regionCity =
+    typeof meta.region_city === "string" ? meta.region_city.trim() : "";
+  const area = typeof meta.area === "string" ? meta.area.trim() : "";
+  const publicListingOptIn = meta.public_listing_opt_in === true;
+
   for (const candidateSlug of [baseSlug, `${baseSlug}-${suffix}`]) {
     const { data, error } = await supabase
       .from("businesses")
@@ -66,8 +75,15 @@ export async function ensureBusinessProfile(
         name: rawName,
         slug: candidateSlug,
         currency: "USD",
+        owner_name: ownerName,
         owner_email: userEmail,
         notification_email: userEmail,
+        country,
+        region_city: regionCity,
+        area,
+        public_listing_opt_in: publicListingOptIn,
+        publish_phone_opt_in: false,
+        provider_consent_accepted_at: now.toISOString(),
         trial_started_at: now.toISOString(),
         trial_ends_at: trialEnds.toISOString(),
         subscription_status: "trial",

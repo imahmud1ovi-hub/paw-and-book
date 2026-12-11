@@ -150,6 +150,8 @@ export async function submitPublicBookingAction(
 
   const ownerName = String(formData.get("ownerName") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
+  const clientEmail = String(formData.get("clientEmail") ?? "").trim().toLowerCase();
+  const bookingConsent = formData.get("bookingConsent") === "on";
   const address = String(formData.get("address") ?? "").trim();
   const contactNote = String(formData.get("contactNote") ?? "").trim();
   const petName = String(formData.get("petName") ?? "").trim();
@@ -190,6 +192,12 @@ export async function submitPublicBookingAction(
         "Please enter a valid international phone number (e.g. +351 912 345 678).",
     };
   }
+  if (!bookingConsent) {
+    return {
+      error:
+        "Please check the consent box agreeing that your name and phone will be shared with this shop for your booking.",
+    };
+  }
 
   const supabase = await createClient();
 
@@ -215,6 +223,8 @@ export async function submitPublicBookingAction(
         ? cellNumber
         : null,
     p_service_note: serviceNote,
+    p_client_email: clientEmail,
+    p_consent_accepted: bookingConsent,
   });
 
   if (error) {

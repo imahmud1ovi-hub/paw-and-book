@@ -7,6 +7,7 @@ import type { SubscriptionStatus } from "@/types/database";
 export type AdminActionResult = {
   error?: string;
   success?: string;
+  data?: unknown;
 };
 
 export async function adminExtendTrialAction(
@@ -22,6 +23,7 @@ export async function adminExtendTrialAction(
   if (error) return { error: error.message };
 
   revalidatePath("/admin");
+  revalidatePath("/admin/providers");
   revalidatePath("/dashboard");
   return {
     success: `Extended trial for "${data ?? "shop"}" by +${extraDays} days.`,
@@ -41,6 +43,8 @@ export async function adminSetStatusAction(
   if (error) return { error: error.message };
 
   revalidatePath("/admin");
+  revalidatePath("/admin/providers");
+  revalidatePath("/providers");
   revalidatePath("/dashboard");
   return {
     success: `Updated "${data ?? "shop"}" status to ${status}.`,
@@ -78,6 +82,7 @@ export async function adminUpdateLimitsAction(
   if (error) return { error: error.message };
 
   revalidatePath("/admin");
+  revalidatePath("/admin/providers");
   revalidatePath("/dashboard");
   return {
     success: `Updated limits for "${data ?? "shop"}" (${maxBookingsPerMonth} bookings/mo, ${maxServices} services, ${maxCustomers} customers).`,
@@ -95,7 +100,66 @@ export async function adminDeleteShopAction(
   if (error) return { error: error.message };
 
   revalidatePath("/admin");
+  revalidatePath("/admin/providers");
+  revalidatePath("/admin/clients");
+  revalidatePath("/providers");
   return {
     success: `Deleted shop "${data ?? businessId}".`,
+  };
+}
+
+export async function adminLogAuditAction(params: {
+  action: string;
+  targetType: string;
+  targetId?: string;
+  detail?: string;
+}): Promise<AdminActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_log_audit_event", {
+    p_action: params.action,
+    p_target_type: params.targetType,
+    p_target_id: params.targetId ?? "",
+    p_detail: params.detail ?? "",
+  });
+
+  if (error) return { error: error.message };
+  revalidatePath("/admin/providers");
+  revalidatePath("/admin/clients");
+  return { success: "Audit event logged." };
+}
+
+export async function adminExportClientDataAction(
+  customerId: string
+): Promise<AdminActionResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_export_client_data", {
+    p_customer_id: customerId,
+  });
+
+  if (error) return { error: error.message };
+  revalidatePath("/admin/clients");
+  return {
+    success: "Client data package exported and logged in audit trail.",
+    data,
+  };
+}
+
+export async function adminDeleteClientDataAction(
+  customerId: string
+): Promise<AdminActionResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_delete_client_data", {
+    p_customer_id: customerId,
+  });
+
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/providers");
+  revalidatePath("/admin/clients");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/customers");
+  return {
+    success: `Deleted client data & booking history for "${data ?? "client"}" (logged in audit trail).`,
   };
 }
