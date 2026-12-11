@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Ban,
   Building2,
@@ -45,6 +46,7 @@ export function AdminConsole({
   adminEmail: string;
   shops: AdminShopRow[];
 }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [editingLimitsId, setEditingLimitsId] = useState<string | null>(null);
@@ -123,6 +125,9 @@ export function AdminConsole({
     startTransition(async () => {
       const res = await fn();
       setFeedback(res);
+      if (!res.error) {
+        router.refresh();
+      }
     });
   }
 
@@ -331,10 +336,10 @@ export function AdminConsole({
                 );
 
                 return (
-                  <li key={shop.id} className="p-5 space-y-3">
-                    <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                      {/* Shop Metadata */}
-                      <div className="space-y-1.5 min-w-0">
+                  <li key={shop.id} className="p-5 space-y-4">
+                    <div className="space-y-3">
+                      {/* Shop Header + Full-Width Metadata (no email overlap) */}
+                      <div className="space-y-2.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-stone-900 text-base">
                             {shop.name}
@@ -360,22 +365,42 @@ export function AdminConsole({
                           </Link>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1 text-xs text-stone-600">
+                        {/* Dedicated 2-column email row with break-all so long emails never overlap */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 rounded-xl bg-stone-50/80 border border-stone-200/70 px-3.5 py-2.5 text-xs text-stone-700">
+                          <div className="min-w-0 break-all">
+                            <span className="font-semibold text-stone-500 block text-[11px]">
+                              Owner email
+                            </span>
+                            <span className="font-medium text-stone-900">
+                              {shop.owner_email || "—"}
+                            </span>
+                          </div>
+                          <div className="min-w-0 break-all">
+                            <span className="font-semibold text-stone-500 block text-[11px]">
+                              Notify email
+                            </span>
+                            <span className="font-medium text-stone-900">
+                              {shop.notification_email ||
+                                shop.owner_email ||
+                                "—"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Stats Grid */}
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-2 text-xs text-stone-600">
                           <div>
-                            <strong>Owner email:</strong>{" "}
-                            {shop.owner_email || "—"}
+                            <strong className="text-stone-500 block text-[11px]">
+                              Signed up
+                            </strong>
+                            <span className="font-medium text-stone-900">
+                              {signupDate}
+                            </span>
                           </div>
                           <div>
-                            <strong>Notify email:</strong>{" "}
-                            {shop.notification_email ||
-                              shop.owner_email ||
-                              "—"}
-                          </div>
-                          <div>
-                            <strong>Signed up:</strong> {signupDate}
-                          </div>
-                          <div>
-                            <strong>Bookings this month:</strong>{" "}
+                            <strong className="text-stone-500 block text-[11px]">
+                              Bookings / mo
+                            </strong>
                             <span
                               className={
                                 shop.bookingsThisMonth >=
@@ -389,15 +414,26 @@ export function AdminConsole({
                             </span>
                           </div>
                           <div>
-                            <strong>Customers:</strong> {shop.customersCount} /{" "}
-                            {shop.max_customers ?? 1000}
+                            <strong className="text-stone-500 block text-[11px]">
+                              Customers
+                            </strong>
+                            <span className="font-medium text-stone-900">
+                              {shop.customersCount} /{" "}
+                              {shop.max_customers ?? 1000}
+                            </span>
                           </div>
                           <div>
-                            <strong>Services:</strong> {shop.servicesCount} /{" "}
-                            {shop.max_services ?? 50}
+                            <strong className="text-stone-500 block text-[11px]">
+                              Services
+                            </strong>
+                            <span className="font-medium text-stone-900">
+                              {shop.servicesCount} / {shop.max_services ?? 50}
+                            </span>
                           </div>
                           <div>
-                            <strong>Telegram:</strong>{" "}
+                            <strong className="text-stone-500 block text-[11px]">
+                              Telegram
+                            </strong>
                             {shop.telegram_chat_id ? (
                               <span className="font-semibold text-emerald-700">
                                 Yes{" "}
@@ -410,18 +446,22 @@ export function AdminConsole({
                             )}
                           </div>
                           <div>
-                            <strong>Last alert:</strong>{" "}
-                            {shop.last_telegram_notification_at
-                              ? new Date(
-                                  shop.last_telegram_notification_at
-                                ).toLocaleString()
-                              : "Never"}
+                            <strong className="text-stone-500 block text-[11px]">
+                              Last alert
+                            </strong>
+                            <span className="font-medium text-stone-700">
+                              {shop.last_telegram_notification_at
+                                ? new Date(
+                                    shop.last_telegram_notification_at
+                                  ).toLocaleString()
+                                : "Never"}
+                            </span>
                           </div>
                         </div>
                       </div>
 
-                      {/* Quick Action Buttons */}
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {/* Quick Action Buttons on their own clean toolbar row */}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-stone-100">
                         {([7, 14, 30] as const).map((days) => (
                           <button
                             key={days}
