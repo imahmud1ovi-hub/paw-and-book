@@ -21,13 +21,16 @@ import {
   MessageCircle,
   PawPrint,
   Phone,
+  QrCode,
   RotateCcw,
   ShieldCheck,
   StickyNote,
   UserCheck,
+  X,
   XCircle,
 } from "lucide-react";
 import type { BookingWithDetails, StaffMember } from "@/types/database";
+import { BookingSlipCard } from "@/components/booking-slip-card";
 import {
   buildWhatsAppUrl,
   formatPrice,
@@ -49,6 +52,10 @@ type FilterTab = "today" | "upcoming" | "all";
 
 export function BookingsBoard({
   businessId,
+  businessName,
+  businessLogoUrl,
+  businessPhone,
+  businessAddress,
   bookings,
   staff,
   currency,
@@ -61,6 +68,10 @@ export function BookingsBoard({
   monthlyProfitSummary,
 }: {
   businessId: string;
+  businessName: string;
+  businessLogoUrl?: string;
+  businessPhone?: string;
+  businessAddress?: string;
   bookings: BookingWithDetails[];
   staff: StaffMember[];
   currency: string;
@@ -87,6 +98,9 @@ export function BookingsBoard({
   const [petTypeFilter, setPetTypeFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [slipBooking, setSlipBooking] = useState<BookingWithDetails | null>(
+    null
+  );
   const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
   const [locallySeenIds, setLocallySeenIds] = useState<Set<string>>(
     () => new Set()
@@ -931,49 +945,61 @@ export function BookingsBoard({
                         </select>
                       </div>
 
-                      {!isReadOnly && (
-                        <div className="flex items-center gap-1.5">
-                          {booking.status === "confirmed" && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={isPending}
-                                onClick={() =>
-                                  handleStatusChange(booking.id, "completed")
-                                }
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50 cursor-pointer"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
-                                Done
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isPending}
-                                onClick={() =>
-                                  handleStatusChange(booking.id, "cancelled")
-                                }
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-rose-700 hover:bg-rose-50 cursor-pointer"
-                              >
-                                <XCircle className="h-3.5 w-3.5" />
-                                Cancel
-                              </button>
-                            </>
-                          )}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSlipBooking(booking)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-xs font-semibold text-teal-800 cursor-pointer"
+                          title="View or download proof slip with QR & barcode"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          Slip
+                        </button>
 
-                          {booking.status !== "confirmed" && (
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() =>
-                                handleStatusChange(booking.id, "confirmed")
-                              }
-                              className="px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-stone-600 hover:bg-stone-50 cursor-pointer"
-                            >
-                              Reopen
-                            </button>
-                          )}
-                        </div>
-                      )}
+                        {!isReadOnly && (
+                          <>
+                            {booking.status === "confirmed" && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() =>
+                                    handleStatusChange(booking.id, "completed")
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50 cursor-pointer"
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
+                                  Done
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() =>
+                                    handleStatusChange(booking.id, "cancelled")
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                >
+                                  <XCircle className="h-3.5 w-3.5" />
+                                  Cancel
+                                </button>
+                              </>
+                            )}
+
+                            {booking.status !== "confirmed" && (
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() =>
+                                  handleStatusChange(booking.id, "confirmed")
+                                }
+                                className="px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-medium text-stone-600 hover:bg-stone-50 cursor-pointer"
+                              >
+                                Reopen
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </li>
@@ -982,6 +1008,70 @@ export function BookingsBoard({
           </ul>
         )}
       </section>
+
+      {/* Downloadable Proof Slip Modal */}
+      {slipBooking && (
+        <div
+          className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0"
+          onClick={() => setSlipBooking(null)}
+        >
+          <div
+            className="w-full max-w-xl space-y-2 my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-end print:hidden">
+              <button
+                type="button"
+                onClick={() => setSlipBooking(null)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/95 hover:bg-white text-stone-800 text-xs font-bold shadow-xs cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+                Close
+              </button>
+            </div>
+            <BookingSlipCard
+              slip={{
+                bookingId: slipBooking.id,
+                businessName,
+                businessLogoUrl,
+                businessPhone,
+                businessAddress,
+                serviceName: slipBooking.service?.name ?? "Service",
+                serviceNote: slipBooking.service_note,
+                bookingDate: slipBooking.booking_date,
+                startTime: slipBooking.start_time,
+                endTime: slipBooking.end_time,
+                checkInDate: slipBooking.check_in_date,
+                checkOutDate: slipBooking.check_out_date,
+                totalDays: slipBooking.total_days,
+                roomLabel: slipBooking.room_label,
+                ownerName: slipBooking.customer?.owner_name ?? "Client",
+                phone: (
+                  slipBooking.phone ||
+                  slipBooking.customer?.phone ||
+                  ""
+                ).trim(),
+                address: (
+                  slipBooking.address ||
+                  slipBooking.customer?.address ||
+                  ""
+                ).trim(),
+                petName: slipBooking.customer?.pet_name ?? "Pet",
+                petType:
+                  slipBooking.pet_type ||
+                  slipBooking.customer?.pet_type ||
+                  "Dog",
+                priceLabel: formatPrice(
+                  Number(slipBooking.price_at_booking),
+                  currency
+                ),
+                paymentStatus: slipBooking.payment_status,
+                bookingStatus: slipBooking.status,
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

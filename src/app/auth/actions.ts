@@ -12,12 +12,42 @@ export type AuthActionState = {
   message?: string;
 };
 
+async function getRequestOrigin(): Promise<string> {
+  const hdrs = await headers();
+  const host = hdrs.get("x-forwarded-host") || hdrs.get("host") || "";
+  const proto = hdrs.get("x-forwarded-proto") || "https";
+  if (host && !host.startsWith("localhost") && !host.startsWith("127.0.0.1")) {
+    return `${proto}://${host}`;
+  }
+  if (host) {
+    return `http://${host}`;
+  }
+  return "https://paw-and-book.netlify.app";
+}
+
+function friendlyAuthError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes("invalid login credentials")) {
+    return "Wrong email or password. Please try again or click 'Forgot password?'.";
+  }
+  if (lower.includes("user already registered") || lower.includes("already been registered")) {
+    return "An account with this email already exists. Please log in instead.";
+  }
+  if (lower.includes("email not confirmed")) {
+    return "Please confirm your email first — check your inbox and spam folder for the confirmation link.";
+  }
+  if (lower.includes("rate limit")) {
+    return "Too many requests in a short time. Please wait a minute and try again.";
+  }
+  return message;
+}
+
 export async function signUpAction(
   _prevState: AuthActionState,
   formData: FormData
 ): Promise<AuthActionState> {
   const businessName = String(formData.get("businessName") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
 
   if (!businessName) {
@@ -36,12 +66,14 @@ export async function signUpAction(
     return { error: "Password must be at least 6 characters long." };
   }
 
+  const origin = await getRequestOrigin();
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
+      emailRedirectTo: `${origin}/auth/callback?next=/dashboard`,
       data: {
         business_name: businessName,
       },
@@ -49,7 +81,15 @@ export async function signUpAction(
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyAuthError(error.message) };
+  }
+
+  // Supabase returns empty identities array when email already exists with Confirm Email ON
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    return {
+      error:
+        "An account with this email already exists. Please log in instead.",
+    };
   }
 
   // If Confirm Email is OFF, Supabase returns a live session immediately -> go straight to dashboard
@@ -69,7 +109,7 @@ export async function loginAction(
   _prevState: AuthActionState,
   formData: FormData
 ): Promise<AuthActionState> {
-  const email = String(formData.get("email") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   const nextPath = String(formData.get("next") ?? "").trim();
 
@@ -84,7 +124,7 @@ export async function loginAction(
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyAuthError(error.message) };
   }
 
   // Team admins go directly to /admin without creating a provider shop profile
@@ -103,7 +143,12 @@ export async function loginAction(
     await ensureBusinessProfile(supabase, data.user);
   }
 
-  if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//") && !nextPath.startsWith("/admin")) {
+  if (
+    nextPath &&
+    nextPath.startsWith("/") &&
+    !nextPath.startsWith("//") &&
+    !nextPath.startsWith("/admin")
+  ) {
     redirect(nextPath);
   }
 
@@ -120,24 +165,20 @@ export async function forgotPasswordAction(
   _prevState: AuthActionState,
   formData: FormData
 ): Promise<AuthActionState> {
-  const email = String(formData.get("email") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
 
   if (!email || !isValidEmail(email)) {
     return { error: "Please enter a valid email address." };
   }
 
-  const hdrs = await headers();
-  const host = hdrs.get("x-forwarded-host") || hdrs.get("host") || "";
-  const proto = hdrs.get("x-forwarded-proto") || "https";
-  const origin = host ? `${proto}://${host}` : "https://paw-and-book.vercel.app";
-
+  const origin = await getRequestOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/auth/callback?next=/reset-password`,
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyAuthError(error.message) };
   }
 
   return {
@@ -174,7 +215,7 @@ export async function resetPasswordAction(
 
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
-    return { error: error.message };
+    return { error: friendlyAuthError(error.message) };
   }
 
   const { data: isDbAdmin } = await supabase.rpc("admin_check_access");

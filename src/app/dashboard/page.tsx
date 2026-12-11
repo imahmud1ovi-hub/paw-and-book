@@ -113,6 +113,10 @@ export default async function DashboardPage() {
 
       <BookingsBoard
         businessId={business.id}
+        businessName={business.name}
+        businessLogoUrl={business.logo_url}
+        businessPhone={business.shop_phone}
+        businessAddress={business.map_address}
         bookings={bookings}
         staff={staff}
         currency={business.currency}

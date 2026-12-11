@@ -7,7 +7,6 @@ import {
   BedDouble,
   Calendar,
   CalendarRange,
-  CheckCircle2,
   Clock,
   Crown,
   MapPin,
@@ -41,6 +40,7 @@ import {
   resolvePriceForPetType,
 } from "@/lib/fostering";
 import { PET_TYPE_OPTIONS } from "@/lib/pet-types";
+import { BookingSlipCard } from "@/components/booking-slip-card";
 import {
   fetchBookedRoomCellsAction,
   fetchBookedSlotsAction,
@@ -295,97 +295,43 @@ export function PublicBookingForm({
   if (state.confirmation) {
     const c = state.confirmation;
     return (
-      <div className="bg-white rounded-2xl border border-emerald-200 p-6 sm:p-8 shadow-sm text-center">
-        <div className="mx-auto h-12 w-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-          <CheckCircle2 className="h-7 w-7" />
+      <div className="space-y-4">
+        <BookingSlipCard
+          slip={{
+            bookingId: c.bookingId,
+            businessName: c.businessName,
+            businessLogoUrl: business.logo_url,
+            businessPhone: business.shop_phone,
+            businessAddress: business.map_address,
+            serviceName: c.serviceName,
+            serviceNote: c.serviceNote,
+            bookingDate: c.bookingDate,
+            startTime: c.startTime,
+            endTime: c.endTime,
+            checkInDate: c.checkInDate,
+            checkOutDate: c.checkOutDate,
+            totalDays: c.totalDays,
+            roomLabel: c.roomLabel,
+            ownerName: c.ownerName,
+            phone: c.phone,
+            address: c.address,
+            petName: c.petName,
+            petType: c.petType,
+            priceLabel: formatPrice(c.price, business.currency),
+            paymentStatus: "unpaid",
+            bookingStatus: "confirmed",
+          }}
+        />
+
+        <div className="text-center print:hidden">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-5 py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-sm font-semibold transition cursor-pointer"
+          >
+            Book another appointment
+          </button>
         </div>
-
-        <h2 className="mt-4 text-2xl font-bold text-stone-900">
-          Booking confirmed!
-        </h2>
-        <p className="mt-1 text-sm text-stone-600">
-          {c.businessName} has saved your booking for{" "}
-          <strong>{c.petName}</strong>.
-        </p>
-
-        <div className="mt-6 rounded-xl bg-stone-50 border border-stone-200/80 p-4 text-left text-sm space-y-2">
-          <div className="flex justify-between gap-2">
-            <span className="text-stone-500">Service</span>
-            <span className="font-semibold text-stone-900">{c.serviceName}</span>
-          </div>
-          {c.checkInDate && c.checkOutDate ? (
-            <div className="flex justify-between gap-2">
-              <span className="text-stone-500">Stay dates</span>
-              <span className="font-semibold text-stone-900 text-right">
-                {c.checkInDate} → {c.checkOutDate} ({c.totalDays}{" "}
-                {c.totalDays === 1 ? "day" : "days"})
-              </span>
-            </div>
-          ) : (
-            <>
-              <div className="flex justify-between gap-2">
-                <span className="text-stone-500">Date</span>
-                <span className="font-semibold text-stone-900">
-                  {c.bookingDate}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-stone-500">Time</span>
-                <span className="font-semibold text-stone-900">
-                  {formatTime12h(c.startTime)} – {formatTime12h(c.endTime)}
-                </span>
-              </div>
-            </>
-          )}
-          {c.roomLabel && (
-            <div className="flex justify-between gap-2">
-              <span className="text-stone-500">Room &amp; Cell</span>
-              <span className="font-semibold text-teal-800 text-right">
-                {c.roomLabel}
-              </span>
-            </div>
-          )}
-          {c.serviceNote && (
-            <div className="flex justify-between gap-2">
-              <span className="text-stone-500">Service note</span>
-              <span className="font-semibold text-stone-900 text-right">
-                {c.serviceNote}
-              </span>
-            </div>
-          )}
-          <div className="flex justify-between gap-2">
-            <span className="text-stone-500">Owner &amp; Pet</span>
-            <span className="font-semibold text-stone-900">
-              {c.ownerName} ({c.petName} — {c.petType})
-            </span>
-          </div>
-          <div className="flex justify-between gap-2">
-            <span className="text-stone-500">Phone</span>
-            <span className="font-semibold text-stone-900">{c.phone}</span>
-          </div>
-          {c.address && (
-            <div className="flex justify-between gap-2">
-              <span className="text-stone-500">Address</span>
-              <span className="font-semibold text-stone-900 text-right">
-                {c.address}
-              </span>
-            </div>
-          )}
-          <div className="flex justify-between border-t border-stone-200 pt-2">
-            <span className="text-stone-500">Total price (pay at shop)</span>
-            <span className="font-bold text-teal-700">
-              {formatPrice(c.price, business.currency)}
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="mt-6 px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition cursor-pointer"
-        >
-          Book another appointment
-        </button>
       </div>
     );
   }

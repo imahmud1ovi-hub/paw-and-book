@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
-import { PawPrint } from "lucide-react";
+import { Eye, EyeOff, PawPrint } from "lucide-react";
 import { signUpAction, type AuthActionState } from "@/app/auth/actions";
 
 const initialState: AuthActionState = {};
 
 export function SignUpForm() {
+  const [showPassword, setShowPassword] = useState(false);
   const [state, formAction, isPending] = useActionState(
     signUpAction,
     initialState
@@ -17,7 +18,10 @@ export function SignUpForm() {
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-2xl border border-stone-200/80 shadow-sm p-6 sm:p-8">
         <div className="flex items-center gap-2 mb-6">
-          <Link href="/" className="flex items-center gap-2 font-bold text-lg text-stone-900">
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-bold text-lg text-stone-900"
+          >
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white">
               <PawPrint className="h-5 w-5" />
             </span>
@@ -25,9 +29,13 @@ export function SignUpForm() {
           </Link>
         </div>
 
-        <h1 className="text-2xl font-bold text-stone-900">Create your shop account</h1>
+        <h1 className="text-2xl font-bold text-stone-900">
+          Create your shop account
+        </h1>
         <p className="mt-1 text-sm text-stone-600">
-          Start your <strong>50-day free trial</strong> — no credit card needed. Works with any email (Gmail, Outlook/Hotmail, Yahoo, iCloud, or custom domain).
+          Start your <strong>50-day free trial</strong> — no credit card needed.
+          Works with any email (Gmail, Outlook/Hotmail, Yahoo, iCloud, or custom
+          domain).
         </p>
 
         {state.error && (
@@ -55,6 +63,7 @@ export function SignUpForm() {
               name="businessName"
               type="text"
               required
+              autoComplete="organization"
               placeholder="e.g. Happy Paws Grooming"
               className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
             />
@@ -72,6 +81,7 @@ export function SignUpForm() {
               name="email"
               type="email"
               required
+              autoComplete="email"
               placeholder="owner@example.com"
               className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
             />
@@ -84,15 +94,30 @@ export function SignUpForm() {
             >
               Password
             </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              minLength={6}
-              placeholder="At least 6 characters"
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            />
+            <div className="relative">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={6}
+                autoComplete="new-password"
+                placeholder="At least 6 characters"
+                className="w-full rounded-xl border border-stone-300 pl-3.5 pr-10 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-stone-700 cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
           </div>
 
           <button
@@ -106,7 +131,10 @@ export function SignUpForm() {
 
         <p className="mt-6 text-center text-sm text-stone-600">
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-teal-700 hover:text-teal-800">
+          <Link
+            href="/login"
+            className="font-semibold text-teal-700 hover:text-teal-800"
+          >
             Log in
           </Link>
         </p>

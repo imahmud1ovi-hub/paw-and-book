@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { PawPrint } from "lucide-react";
+import { Eye, EyeOff, PawPrint } from "lucide-react";
 import { loginAction, type AuthActionState } from "@/app/auth/actions";
 
 const initialState: AuthActionState = {};
@@ -11,6 +11,7 @@ const initialState: AuthActionState = {};
 export function LoginForm() {
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") ?? "";
+  const [showPassword, setShowPassword] = useState(false);
   const [state, formAction, isPending] = useActionState(
     loginAction,
     initialState
@@ -20,7 +21,10 @@ export function LoginForm() {
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-2xl border border-stone-200/80 shadow-sm p-6 sm:p-8">
         <div className="flex items-center gap-2 mb-6">
-          <Link href="/" className="flex items-center gap-2 font-bold text-lg text-stone-900">
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-bold text-lg text-stone-900"
+          >
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white">
               <PawPrint className="h-5 w-5" />
             </span>
@@ -53,6 +57,7 @@ export function LoginForm() {
               name="email"
               type="email"
               required
+              autoComplete="email"
               placeholder="owner@example.com"
               className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
             />
@@ -73,14 +78,29 @@ export function LoginForm() {
                 Forgot password?
               </Link>
             </div>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              placeholder="Your password"
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            />
+            <div className="relative">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="current-password"
+                placeholder="Your password"
+                className="w-full rounded-xl border border-stone-300 pl-3.5 pr-10 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-stone-700 cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
           </div>
 
           <button
@@ -94,7 +114,10 @@ export function LoginForm() {
 
         <p className="mt-6 text-center text-sm text-stone-600">
           New to Paw&amp;Book?{" "}
-          <Link href="/signup" className="font-semibold text-teal-700 hover:text-teal-800">
+          <Link
+            href="/signup"
+            className="font-semibold text-teal-700 hover:text-teal-800"
+          >
             Create an account
           </Link>
         </p>

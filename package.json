@@ -7,13 +7,15 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test src/lib/format.test.ts src/lib/subscription.test.ts src/lib/reports.test.ts src/lib/telegram.test.ts src/lib/fostering.test.ts"
+    "test": "node --test src/lib/format.test.ts src/lib/subscription.test.ts src/lib/reports.test.ts src/lib/telegram.test.ts src/lib/fostering.test.ts src/lib/booking-slip.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "@types/qrcode": "^1.5.6",
     "lucide-react": "^1.89.0",
     "next": "^16.5.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3"
