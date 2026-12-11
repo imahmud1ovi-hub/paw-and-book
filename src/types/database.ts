@@ -19,6 +19,10 @@ export type Business = {
   max_bookings_per_month: number;
   max_services: number;
   max_customers: number;
+  telegram_chat_id?: string | null;
+  telegram_username?: string | null;
+  telegram_connected_at?: string | null;
+  last_telegram_notification_at?: string | null;
   created_at: string;
 };
 

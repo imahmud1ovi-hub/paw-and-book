@@ -1,14 +1,18 @@
 // Supabase Edge Function: notify-new-booking
 // Triggered by a Supabase Database Webhook on INSERT into public.bookings.
 //
-// IMPORTANT NOTES:
-// 1. Store RESEND_API_KEY ONLY as a Supabase secret (`supabase secrets set RESEND_API_KEY=...`).
-//    NEVER expose RESEND_API_KEY in Next.js frontend / NEXT_PUBLIC_ env vars.
-// 2. For now this defaults to `onboarding@resend.dev` which can ONLY send to your own
-//    Resend account email until you verify a custom domain in Resend. Once your domain
-//    is verified, set the `RESEND_FROM_EMAIL` Supabase secret (e.g. `Paw&Book <bookings@pawandbook.com>`).
-// 3. If sending the email fails for any reason, we NEVER delete or modify the booking —
-//    we log the error and return cleanly.
+// Sends notifications across enabled channels:
+// 1. Telegram Bot API (FREE, instant) — if the shop has `telegram_chat_id` connected
+//    and `TELEGRAM_BOT_TOKEN` is set in Supabase secrets. Includes inline buttons
+//    [Open Dashboard] and [WhatsApp Client].
+// 2. Resend Email — if `RESEND_API_KEY` is set in Supabase secrets, sends to
+//    `businesses.notification_email` (falling back to `owner_email`).
+//
+// SAFETY GUARANTEE:
+// - If Telegram or Email fails, we NEVER delete or roll back the booking.
+// - Every send attempt is logged to `public.notification_logs`, and the in-app
+//   "New" badge + Realtime dashboard always stays active as fallback.
+// - Never put TELEGRAM_BOT_TOKEN or RESEND_API_KEY in frontend / NEXT_PUBLIC_.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -88,10 +92,11 @@ Deno.serve(async (req) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const resendApiKey = Deno.env.get("RESEND_API_KEY");
+    const telegramBotToken = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
+    const resendApiKey = Deno.env.get("RESEND_API_KEY") ?? "";
     const appUrl =
       Deno.env.get("APP_URL")?.replace(/\/$/, "") ||
-      "https://paw-and-book.vercel.app";
+      "https://paw-and-book.netlify.app";
 
     // NOTE: onboarding@resend.dev can only send to your own Resend account email
     // until a custom domain is verified in Resend.
@@ -106,22 +111,14 @@ Deno.serve(async (req) => {
       );
     }
 
-    if (!resendApiKey) {
-      console.error(
-        "[notify-new-booking] RESEND_API_KEY secret is not set — skipping email (booking preserved)"
-      );
-      return new Response(
-        JSON.stringify({ ok: false, error: "RESEND_API_KEY not configured" }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    }
-
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
     const [businessRes, serviceRes, customerRes] = await Promise.all([
       supabase
         .from("businesses")
-        .select("name, currency, owner_email, notification_email")
+        .select(
+          "name, currency, owner_email, notification_email, telegram_chat_id"
+        )
         .eq("id", record.business_id)
         .single(),
       supabase
@@ -131,7 +128,9 @@ Deno.serve(async (req) => {
         .single(),
       supabase
         .from("customers")
-        .select("owner_name, phone, address, pet_name, pet_type, vaccine_info, allergies, notes")
+        .select(
+          "owner_name, phone, address, pet_name, pet_type, vaccine_info, allergies, notes"
+        )
         .eq("id", record.customer_id)
         .single(),
     ]);
@@ -144,21 +143,6 @@ Deno.serve(async (req) => {
       console.error("[notify-new-booking] Business not found:", record.business_id);
       return new Response(
         JSON.stringify({ ok: false, error: "Business not found" }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    }
-
-    const toEmail =
-      (business.notification_email ?? "").trim() ||
-      (business.owner_email ?? "").trim();
-
-    if (!toEmail) {
-      console.error(
-        "[notify-new-booking] No notification_email or owner_email on business:",
-        record.business_id
-      );
-      return new Response(
-        JSON.stringify({ ok: false, error: "No recipient email configured" }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
     }
@@ -176,88 +160,213 @@ Deno.serve(async (req) => {
     const waDigits = phone.replace(/\D/g, "");
     const whatsappUrl = waDigits ? `https://wa.me/${waDigits}` : "";
     const address = (record.address || customer?.address || "").trim();
-    const vaccine = (customer?.vaccine_info ?? "").trim() || "Not listed";
-    const allergies = (customer?.allergies ?? "").trim() || "None listed";
-    const notes = (customer?.notes ?? "").trim() || "None";
+    const vaccine = (customer?.vaccine_info ?? "").trim();
+    const allergies = (customer?.allergies ?? "").trim();
+    const notes = (customer?.notes ?? "").trim();
     const paymentLabel =
       record.payment_status === "paid" ? "Paid" : "Unpaid (pay at shop)";
     const dashboardLink = `${appUrl}/dashboard`;
 
-    const subject = `New booking — ${serviceName} — ${record.booking_date}, ${formatTime12h(record.start_time)} — Paw&Book`;
+    const results: Record<string, string> = {};
 
-    const html = `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; color: #1c1917;">
-        <h2 style="color: #0d9488; margin-bottom: 4px;">New Booking for ${escapeHtml(business.name)}</h2>
-        <p style="color: #57534e; margin-top: 0;">A pet owner just booked an appointment via Paw&amp;Book.</p>
+    // =========================================================================
+    // 1. TELEGRAM BOT NOTIFICATION (free, instant)
+    // =========================================================================
+    if (business.telegram_chat_id && telegramBotToken) {
+      try {
+        const tgLines = [
+          `🐾 New Booking — ${business.name}`,
+          ``,
+          `✂️ Service: ${serviceName} (${priceLabel})`,
+          `📅 Date & Time: ${record.booking_date}, ${timeLabel}`,
+          `👤 Client: ${clientName}`,
+          `🐶 Pet: ${petName} (${petType})`,
+          `📞 Phone: ${phone || "Not provided"}`,
+          address ? `📍 Address: ${address}` : null,
+          vaccine ? `💉 Vaccine: ${vaccine}` : null,
+          allergies ? `⚠️ Allergies: ${allergies}` : null,
+          notes ? `📝 Notes: ${notes}` : null,
+          `💳 Payment: ${paymentLabel}`,
+        ].filter(Boolean);
 
-        <table style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px;">
-          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Service:</strong></td><td style="padding: 6px 0;">${escapeHtml(serviceName)} (${escapeHtml(priceLabel)})</td></tr>
-          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Date &amp; Time:</strong></td><td style="padding: 6px 0;">${escapeHtml(record.booking_date)}, ${escapeHtml(timeLabel)}</td></tr>
-          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Client:</strong></td><td style="padding: 6px 0;">${escapeHtml(clientName)}</td></tr>
-          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Phone:</strong></td><td style="padding: 6px 0;">${escapeHtml(phone || "Not provided")}${whatsappUrl ? ` — <a href="${whatsappUrl}" style="color: #059669; font-weight: 600;">Open WhatsApp</a>` : ""}</td></tr>
-          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Pet:</strong></td><td style="padding: 6px 0;">${escapeHtml(petName)} (${escapeHtml(petType)})</td></tr>
-          ${address ? `<tr><td style="padding: 6px 0; color: #57534e;"><strong>Address:</strong></td><td style="padding: 6px 0;">${escapeHtml(address)}</td></tr>` : ""}
-          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Vaccine:</strong></td><td style="padding: 6px 0;">${escapeHtml(vaccine)}</td></tr>
-          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Allergies:</strong></td><td style="padding: 6px 0;">${escapeHtml(allergies)}</td></tr>
-          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Notes:</strong></td><td style="padding: 6px 0;">${escapeHtml(notes)}</td></tr>
-          <tr><td style="padding: 6px 0; color: #57534e;"><strong>Payment:</strong></td><td style="padding: 6px 0;">${escapeHtml(paymentLabel)}</td></tr>
-        </table>
+        const inlineButtons: Array<{ text: string; url: string }> = [
+          { text: "Open Dashboard", url: dashboardLink },
+        ];
+        if (whatsappUrl) {
+          inlineButtons.push({ text: "WhatsApp Client", url: whatsappUrl });
+        }
 
-        <p style="margin-top: 20px;">
-          <a href="${dashboardLink}" style="display: inline-block; background: #0d9488; color: #ffffff; padding: 10px 18px; border-radius: 10px; text-decoration: none; font-weight: 600;">
-            Open Paw&amp;Book Dashboard
-          </a>
-        </p>
-      </div>
-    `;
+        const tgRes = await fetch(
+          `https://api.telegram.org/bot${telegramBotToken}/sendMessage`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: business.telegram_chat_id,
+              text: tgLines.join("\n"),
+              reply_markup: {
+                inline_keyboard: [inlineButtons],
+              },
+            }),
+          }
+        );
 
-    const text = [
-      `New Booking for ${business.name}`,
-      `Service: ${serviceName} (${priceLabel})`,
-      `Date & Time: ${record.booking_date}, ${timeLabel}`,
-      `Client: ${clientName}`,
-      `Phone: ${phone || "Not provided"}${whatsappUrl ? ` (WhatsApp: ${whatsappUrl})` : ""}`,
-      `Pet: ${petName} (${petType})`,
-      address ? `Address: ${address}` : null,
-      `Vaccine: ${vaccine}`,
-      `Allergies: ${allergies}`,
-      `Notes: ${notes}`,
-      `Payment: ${paymentLabel}`,
-      `Dashboard: ${dashboardLink}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
+        const tgBody = await tgRes.text();
+        if (!tgRes.ok) {
+          console.error(
+            `[notify-new-booking] Telegram send failed (${tgRes.status}) — booking ${record.id} preserved:`,
+            tgBody
+          );
+          results.telegram = "failed";
+          await supabase.from("notification_logs").insert({
+            business_id: record.business_id,
+            booking_id: record.id,
+            channel: "telegram",
+            status: "failed",
+            detail: tgBody.slice(0, 300),
+          });
+        } else {
+          results.telegram = "sent";
+          await Promise.all([
+            supabase
+              .from("businesses")
+              .update({
+                last_telegram_notification_at: new Date().toISOString(),
+              })
+              .eq("id", record.business_id),
+            supabase.from("notification_logs").insert({
+              business_id: record.business_id,
+              booking_id: record.id,
+              channel: "telegram",
+              status: "sent",
+              detail: `Sent to chat ${business.telegram_chat_id}`,
+            }),
+          ]);
+        }
+      } catch (tgErr) {
+        console.error(
+          "[notify-new-booking] Telegram exception — booking preserved:",
+          tgErr
+        );
+        results.telegram = "failed";
+        await supabase.from("notification_logs").insert({
+          business_id: record.business_id,
+          booking_id: record.id,
+          channel: "telegram",
+          status: "failed",
+          detail: tgErr instanceof Error ? tgErr.message : "Telegram error",
+        });
+      }
+    } else {
+      results.telegram = "skipped";
+    }
 
-    const resendRes = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendApiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [toEmail],
-        subject,
-        html,
-        text,
-      }),
-    });
+    // =========================================================================
+    // 2. EMAIL NOTIFICATION VIA RESEND (fallback / parallel if RESEND_API_KEY set)
+    // =========================================================================
+    const toEmail =
+      (business.notification_email ?? "").trim() ||
+      (business.owner_email ?? "").trim();
 
-    const resendBody = await resendRes.text();
+    if (resendApiKey && toEmail) {
+      try {
+        const subject = `New booking — ${serviceName} — ${record.booking_date}, ${formatTime12h(record.start_time)} — Paw&Book`;
 
-    if (!resendRes.ok) {
-      console.error(
-        `[notify-new-booking] Resend error (${resendRes.status}) — booking ${record.id} preserved:`,
-        resendBody
-      );
-      return new Response(
-        JSON.stringify({ ok: false, error: resendBody }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
+        const html = `
+          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; color: #1c1917;">
+            <h2 style="color: #0d9488; margin-bottom: 4px;">New Booking for ${escapeHtml(business.name)}</h2>
+            <p style="color: #57534e; margin-top: 0;">A pet owner just booked an appointment via Paw&amp;Book.</p>
+
+            <table style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px;">
+              <tr><td style="padding: 6px 0; color: #57534e;"><strong>Service:</strong></td><td style="padding: 6px 0;">${escapeHtml(serviceName)} (${escapeHtml(priceLabel)})</td></tr>
+              <tr><td style="padding: 6px 0; color: #57534e;"><strong>Date &amp; Time:</strong></td><td style="padding: 6px 0;">${escapeHtml(record.booking_date)}, ${escapeHtml(timeLabel)}</td></tr>
+              <tr><td style="padding: 6px 0; color: #57534e;"><strong>Client:</strong></td><td style="padding: 6px 0;">${escapeHtml(clientName)}</td></tr>
+              <tr><td style="padding: 6px 0; color: #57534e;"><strong>Phone:</strong></td><td style="padding: 6px 0;">${escapeHtml(phone || "Not provided")}${whatsappUrl ? ` — <a href="${whatsappUrl}" style="color: #059669; font-weight: 600;">Open WhatsApp</a>` : ""}</td></tr>
+              <tr><td style="padding: 6px 0; color: #57534e;"><strong>Pet:</strong></td><td style="padding: 6px 0;">${escapeHtml(petName)} (${escapeHtml(petType)})</td></tr>
+              ${address ? `<tr><td style="padding: 6px 0; color: #57534e;"><strong>Address:</strong></td><td style="padding: 6px 0;">${escapeHtml(address)}</td></tr>` : ""}
+              <tr><td style="padding: 6px 0; color: #57534e;"><strong>Vaccine:</strong></td><td style="padding: 6px 0;">${escapeHtml(vaccine || "Not listed")}</td></tr>
+              <tr><td style="padding: 6px 0; color: #57534e;"><strong>Allergies:</strong></td><td style="padding: 6px 0;">${escapeHtml(allergies || "None listed")}</td></tr>
+              <tr><td style="padding: 6px 0; color: #57534e;"><strong>Notes:</strong></td><td style="padding: 6px 0;">${escapeHtml(notes || "None")}</td></tr>
+              <tr><td style="padding: 6px 0; color: #57534e;"><strong>Payment:</strong></td><td style="padding: 6px 0;">${escapeHtml(paymentLabel)}</td></tr>
+            </table>
+
+            <p style="margin-top: 20px;">
+              <a href="${dashboardLink}" style="display: inline-block; background: #0d9488; color: #ffffff; padding: 10px 18px; border-radius: 10px; text-decoration: none; font-weight: 600;">
+                Open Paw&amp;Book Dashboard
+              </a>
+            </p>
+          </div>
+        `;
+
+        const text = [
+          `New Booking for ${business.name}`,
+          `Service: ${serviceName} (${priceLabel})`,
+          `Date & Time: ${record.booking_date}, ${timeLabel}`,
+          `Client: ${clientName}`,
+          `Phone: ${phone || "Not provided"}${whatsappUrl ? ` (WhatsApp: ${whatsappUrl})` : ""}`,
+          `Pet: ${petName} (${petType})`,
+          address ? `Address: ${address}` : null,
+          `Vaccine: ${vaccine || "Not listed"}`,
+          `Allergies: ${allergies || "None listed"}`,
+          `Notes: ${notes || "None"}`,
+          `Payment: ${paymentLabel}`,
+          `Dashboard: ${dashboardLink}`,
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        const resendRes = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [toEmail],
+            subject,
+            html,
+            text,
+          }),
+        });
+
+        const resendBody = await resendRes.text();
+        if (!resendRes.ok) {
+          console.error(
+            `[notify-new-booking] Resend error (${resendRes.status}) — booking ${record.id} preserved:`,
+            resendBody
+          );
+          results.email = "failed";
+          await supabase.from("notification_logs").insert({
+            business_id: record.business_id,
+            booking_id: record.id,
+            channel: "email",
+            status: "failed",
+            detail: resendBody.slice(0, 300),
+          });
+        } else {
+          results.email = "sent";
+          await supabase.from("notification_logs").insert({
+            business_id: record.business_id,
+            booking_id: record.id,
+            channel: "email",
+            status: "sent",
+            detail: `Sent to ${toEmail}`,
+          });
+        }
+      } catch (emailErr) {
+        console.error(
+          "[notify-new-booking] Email exception — booking preserved:",
+          emailErr
+        );
+        results.email = "failed";
+      }
+    } else {
+      results.email = "skipped";
     }
 
     return new Response(
-      JSON.stringify({ ok: true, to: toEmail, bookingId: record.id }),
+      JSON.stringify({ ok: true, bookingId: record.id, results }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
   } catch (err) {

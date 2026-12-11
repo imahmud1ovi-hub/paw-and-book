@@ -1,8 +1,10 @@
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { evaluateBusinessAccess } from "@/lib/subscription";
+import { sanitizeBotUsername } from "@/lib/telegram";
 import type { Business, WorkingHour } from "@/types/database";
 import { HoursAndSettingsForm } from "./hours-form";
+import { TelegramSettingsCard } from "./telegram-card";
 
 export default async function WorkingHoursPage() {
   if (!isSupabaseConfigured()) return null;
@@ -31,6 +33,9 @@ export default async function WorkingHoursPage() {
   if (!business) return null;
 
   const isReadOnly = evaluateBusinessAccess(business).isReadOnly;
+  const botUsername = sanitizeBotUsername(
+    process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME
+  );
 
   return (
     <div className="space-y-6">
@@ -39,10 +44,16 @@ export default async function WorkingHoursPage() {
           Working Hours &amp; Settings
         </h1>
         <p className="mt-1 text-sm text-stone-600">
-          Set when your shop is open, pick your currency, and choose which email
-          receives new-booking alerts.
+          Set when your shop is open, pick your currency, connect Telegram
+          alerts, and choose which email receives new-booking notifications.
         </p>
       </div>
+
+      <TelegramSettingsCard
+        business={business}
+        botUsername={botUsername}
+        isReadOnly={isReadOnly}
+      />
 
       <HoursAndSettingsForm
         business={business}

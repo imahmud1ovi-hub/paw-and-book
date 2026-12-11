@@ -390,6 +390,27 @@ export function AdminConsole({
                             <strong>Services:</strong> {shop.servicesCount} /{" "}
                             {shop.max_services ?? 50}
                           </div>
+                          <div>
+                            <strong>Telegram:</strong>{" "}
+                            {shop.telegram_chat_id ? (
+                              <span className="font-semibold text-emerald-700">
+                                Yes{" "}
+                                {shop.telegram_username
+                                  ? `(${shop.telegram_username})`
+                                  : ""}
+                              </span>
+                            ) : (
+                              <span className="text-stone-400">No</span>
+                            )}
+                          </div>
+                          <div>
+                            <strong>Last alert:</strong>{" "}
+                            {shop.last_telegram_notification_at
+                              ? new Date(
+                                  shop.last_telegram_notification_at
+                                ).toLocaleString()
+                              : "Never"}
+                          </div>
                         </div>
                       </div>
 

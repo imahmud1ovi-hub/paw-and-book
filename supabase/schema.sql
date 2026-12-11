@@ -886,3 +886,53 @@ create policy "Owners can manage own staff payslips"
   on public.staff_payslips for all
   using (auth.uid() = business_id)
   with check (auth.uid() = business_id);
+
+-- ============================================================================
+-- v2.1: Telegram Bot Notifications & Delivery Logs
+-- ============================================================================
+alter table public.businesses
+  add column if not exists telegram_chat_id text,
+  add column if not exists telegram_username text,
+  add column if not exists telegram_connected_at timestamptz,
+  add column if not exists last_telegram_notification_at timestamptz;
+
+create table if not exists public.telegram_link_codes (
+  code text primary key,
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_telegram_link_codes_business_id
+  on public.telegram_link_codes(business_id);
+
+create table if not exists public.notification_logs (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  booking_id uuid references public.bookings(id) on delete set null,
+  channel text not null check (channel in ('telegram', 'email')),
+  status text not null check (status in ('sent', 'failed', 'skipped')),
+  detail text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_notification_logs_business_created
+  on public.notification_logs(business_id, created_at desc);
+
+grant select, insert, update, delete on table public.telegram_link_codes to authenticated;
+grant select on table public.notification_logs to authenticated;
+
+alter table public.telegram_link_codes enable row level security;
+alter table public.notification_logs enable row level security;
+
+drop policy if exists "Owners can manage own telegram link codes" on public.telegram_link_codes;
+create policy "Owners can manage own telegram link codes"
+  on public.telegram_link_codes for all
+  using (auth.uid() = business_id)
+  with check (auth.uid() = business_id);
+
+drop policy if exists "Owners can view own notification logs" on public.notification_logs;
+create policy "Owners can view own notification logs"
+  on public.notification_logs for select
+  using (auth.uid() = business_id);
