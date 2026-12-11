@@ -14,6 +14,7 @@ import {
   CreditCard,
   ExternalLink,
   LogOut,
+  MessageCircle,
   PawPrint,
   Receipt,
   Scissors,
@@ -172,6 +173,17 @@ export function DashboardNav({
               <span>Booking page</span>
               <ExternalLink className="h-3.5 w-3.5" />
             </Link>
+
+            <a
+              href="/api/support-whatsapp"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white transition shadow-2xs"
+              title="Need help? Chat with Paw&Book Support on WhatsApp"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>Help</span>
+            </a>
 
             <form action={logoutAction}>
               <button

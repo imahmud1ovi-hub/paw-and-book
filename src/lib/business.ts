@@ -61,6 +61,8 @@ export async function ensureBusinessProfile(
   const meta = user.user_metadata ?? {};
   const ownerName =
     typeof meta.owner_name === "string" ? meta.owner_name.trim() : "";
+  const shopPhone =
+    typeof meta.shop_phone === "string" ? meta.shop_phone.trim() : "";
   const country = typeof meta.country === "string" ? meta.country.trim() : "";
   const regionCity =
     typeof meta.region_city === "string" ? meta.region_city.trim() : "";
@@ -76,6 +78,7 @@ export async function ensureBusinessProfile(
         slug: candidateSlug,
         currency: "USD",
         owner_name: ownerName,
+        shop_phone: shopPhone,
         owner_email: userEmail,
         notification_email: userEmail,
         country,

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CreditCard,
   ExternalLink,
+  MessageCircle,
   PawPrint,
   ShieldCheck,
 } from "lucide-react";
@@ -246,10 +247,21 @@ export default async function BillingPage() {
               </div>
             )}
 
-            <div className="text-xs text-stone-500 flex items-center gap-1.5">
-              <CalendarCheck className="h-4 w-4 text-stone-400" />
-              Need more than {business.max_bookings_per_month ?? 500}{" "}
-              bookings/month? Contact Paw&amp;Book.
+            <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarCheck className="h-4 w-4 text-stone-400" />
+                Need help or more than {business.max_bookings_per_month ?? 500}{" "}
+                bookings/month?
+              </span>
+              <a
+                href="/api/support-whatsapp?topic=billing%20and%20plan"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                Chat on WhatsApp
+              </a>
             </div>
           </div>
         </section>

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ensureBusinessProfile } from "@/lib/business";
 import { isAdminEmail } from "@/lib/admin-auth";
-import { isValidEmail } from "@/lib/format";
+import { isValidEmail, isValidInternationalPhone } from "@/lib/format";
 
 export type AuthActionState = {
   error?: string;
@@ -48,6 +48,7 @@ export async function signUpAction(
 ): Promise<AuthActionState> {
   const businessName = String(formData.get("businessName") ?? "").trim();
   const ownerName = String(formData.get("ownerName") ?? "").trim();
+  const shopPhone = String(formData.get("shopPhone") ?? "").trim();
   const country = String(formData.get("country") ?? "").trim();
   const regionCity = String(formData.get("regionCity") ?? "").trim();
   const area = String(formData.get("area") ?? "").trim();
@@ -58,6 +59,12 @@ export async function signUpAction(
 
   if (!businessName) {
     return { error: "Please enter your shop or business name." };
+  }
+  if (!shopPhone || !isValidInternationalPhone(shopPhone)) {
+    return {
+      error:
+        "Please enter a valid international phone number (e.g. +880 1712 345678 or +351 912 345 678).",
+    };
   }
   if (!email || !password) {
     return { error: "Please enter both email and password." };
@@ -89,6 +96,7 @@ export async function signUpAction(
       data: {
         business_name: businessName,
         owner_name: ownerName,
+        shop_phone: shopPhone,
         country,
         region_city: regionCity,
         area,

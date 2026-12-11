@@ -163,3 +163,19 @@ export async function adminDeleteClientDataAction(
     success: `Deleted client data & booking history for "${data ?? "client"}" (logged in audit trail).`,
   };
 }
+
+export async function adminUpdateSupportWhatsappAction(
+  phone: string
+): Promise<AdminActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_support_whatsapp", {
+    p_phone: phone,
+  });
+
+  if (error) return { error: error.message };
+  revalidatePath("/admin");
+  return {
+    success:
+      "Support WhatsApp contact updated! Providers clicking 'Help' will connect directly.",
+  };
+}

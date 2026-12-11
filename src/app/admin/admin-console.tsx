@@ -26,6 +26,7 @@ import {
   adminExtendTrialAction,
   adminSetStatusAction,
   adminUpdateLimitsAction,
+  adminUpdateSupportWhatsappAction,
   type AdminActionResult,
 } from "./actions";
 
@@ -53,6 +54,7 @@ export function AdminConsole({
     maxCustomers: 1000,
   });
   const [feedback, setFeedback] = useState<AdminActionResult | null>(null);
+  const [supportWaInput, setSupportWaInput] = useState("");
   const [isPending, startTransition] = useTransition();
 
   const enriched = useMemo(
@@ -207,6 +209,43 @@ export function AdminConsole({
             ) : (
               <p className="mt-1 text-xs text-stone-500">Read-only shops</p>
             )}
+          </div>
+        </section>
+
+        {/* Support WhatsApp Setting (hidden from provider UI, powers the Help button) */}
+        <section className="bg-white rounded-2xl border border-stone-200 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-bold text-stone-900">
+              Provider Help Button — Admin Support WhatsApp
+            </div>
+            <p className="text-[11px] text-stone-500">
+              Connected privately behind <code>/api/support-whatsapp</code> (the
+              number is never shown in the provider UI). Update anytime below.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="tel"
+              value={supportWaInput}
+              onChange={(e) => setSupportWaInput(e.target.value)}
+              placeholder="New WhatsApp number..."
+              className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs text-stone-900 w-48"
+            />
+            <button
+              type="button"
+              disabled={isPending || !supportWaInput.trim()}
+              onClick={() => {
+                const val = supportWaInput.trim();
+                runAction(async () => {
+                  const res = await adminUpdateSupportWhatsappAction(val);
+                  if (!res.error) setSupportWaInput("");
+                  return res;
+                });
+              }}
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+            >
+              Update WhatsApp
+            </button>
           </div>
         </section>
 

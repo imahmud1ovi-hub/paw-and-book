@@ -1,3 +1,4 @@
+import { MessageCircle } from "lucide-react";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { evaluateBusinessAccess } from "@/lib/subscription";
@@ -60,6 +61,28 @@ export default async function WorkingHoursPage() {
         hours={hours ?? []}
         isReadOnly={isReadOnly}
       />
+
+      {/* Provider Help / Contact Admin via WhatsApp (number never displayed) */}
+      <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-sm font-bold text-emerald-950">
+            Need help with your shop?
+          </h2>
+          <p className="mt-0.5 text-xs text-emerald-900/80">
+            Message the Paw&amp;Book team directly on WhatsApp for quick help
+            with setup, Telegram alerts, rooms, or billing.
+          </p>
+        </div>
+        <a
+          href="/api/support-whatsapp?topic=shop%20settings"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs shrink-0"
+        >
+          <MessageCircle className="h-4 w-4" />
+          Contact Support on WhatsApp
+        </a>
+      </section>
     </div>
   );
 }
