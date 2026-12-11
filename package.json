@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test src/lib/format.test.ts src/lib/subscription.test.ts src/lib/reports.test.ts src/lib/telegram.test.ts"
+    "test": "node --test src/lib/format.test.ts src/lib/subscription.test.ts src/lib/reports.test.ts src/lib/telegram.test.ts src/lib/fostering.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   BarChart3,
   Bell,
+  Calendar,
   CalendarCheck,
   Check,
   CheckCheck,
@@ -709,16 +710,27 @@ export function BookingsBoard({
                           </span>
                         )}
 
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 text-stone-900 text-xs font-bold">
-                          <Clock className="h-3.5 w-3.5 text-teal-700" />
-                          {formatTime12h(booking.start_time)} –{" "}
-                          {formatTime12h(booking.end_time)}
-                        </span>
-
-                        {tab !== "today" && (
-                          <span className="text-xs font-medium text-stone-500">
-                            {booking.booking_date}
+                        {booking.check_in_date && booking.check_out_date ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200 text-teal-900 text-xs font-bold">
+                            <Calendar className="h-3.5 w-3.5 text-teal-700" />
+                            {booking.check_in_date} → {booking.check_out_date} (
+                            {booking.total_days ?? 1}{" "}
+                            {(booking.total_days ?? 1) === 1 ? "day" : "days"})
                           </span>
+                        ) : (
+                          <>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 text-stone-900 text-xs font-bold">
+                              <Clock className="h-3.5 w-3.5 text-teal-700" />
+                              {formatTime12h(booking.start_time)} –{" "}
+                              {formatTime12h(booking.end_time)}
+                            </span>
+
+                            {tab !== "today" && (
+                              <span className="text-xs font-medium text-stone-500">
+                                {booking.booking_date}
+                              </span>
+                            )}
+                          </>
                         )}
 
                         <span className="font-bold text-stone-900">
@@ -728,6 +740,18 @@ export function BookingsBoard({
                         <span className="text-sm font-bold text-teal-700">
                           {formatPrice(Number(booking.price_at_booking), currency)}
                         </span>
+
+                        {booking.room_label && (
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-sky-50 text-sky-900 border border-sky-200 font-semibold">
+                            {booking.room_label}
+                          </span>
+                        )}
+
+                        {booking.service_note && (
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200 font-medium">
+                            {booking.service_note}
+                          </span>
+                        )}
 
                         {booking.status === "completed" && (
                           <span className="text-xs px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-semibold">

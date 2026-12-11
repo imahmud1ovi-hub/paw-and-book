@@ -45,7 +45,7 @@ export default async function DashboardPage() {
       .select(
         `
         *,
-        service:services ( id, name, duration_minutes ),
+        service:services ( id, name, duration_minutes, service_type, pricing_unit ),
         customer:customers ( id, owner_name, phone, address, contact_note, pet_name, pet_type, vaccine_info, allergies, notes )
       `
       )

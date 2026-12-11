@@ -5,6 +5,14 @@ export type SubscriptionStatus =
   | "expired"
   | "suspended";
 
+export type SocialLinks = {
+  facebook?: string;
+  instagram?: string;
+  tiktok?: string;
+  youtube?: string;
+  website?: string;
+};
+
 export type Business = {
   id: string;
   name: string;
@@ -12,6 +20,11 @@ export type Business = {
   currency: string;
   owner_email: string;
   notification_email: string;
+  logo_url?: string;
+  shop_phone?: string;
+  map_address?: string;
+  map_url?: string;
+  social_links?: SocialLinks | null;
   trial_started_at: string;
   trial_ends_at: string;
   subscription_status: SubscriptionStatus;
@@ -26,12 +39,48 @@ export type Business = {
   created_at: string;
 };
 
+export type ServiceType =
+  | "grooming"
+  | "walking"
+  | "sitting"
+  | "fostering"
+  | "other";
+
+export type PricingUnit = "per_session" | "per_day";
+
 export type Service = {
   id: string;
   business_id: string;
   name: string;
+  service_type?: ServiceType;
+  service_note?: string;
+  pricing_unit?: PricingUnit;
   price: number;
+  price_dog?: number | null;
+  price_cat?: number | null;
+  price_other?: number | null;
   duration_minutes: number;
+  is_active: boolean;
+  created_at: string;
+};
+
+export type RoomAcType = "ac" | "non_ac";
+export type RoomTier = "premium" | "economy";
+
+export type BoardingRoom = {
+  id: string;
+  business_id: string;
+  name: string;
+  ac_type: RoomAcType;
+  room_tier: RoomTier;
+  cell_prefix: string;
+  total_cells: number;
+  blocked_cells: number[];
+  price_per_day: number;
+  price_dog: number | null;
+  price_cat: number | null;
+  price_other: number | null;
+  description: string;
   is_active: boolean;
   created_at: string;
 };
@@ -131,6 +180,13 @@ export type Booking = {
   booking_date: string; // "YYYY-MM-DD"
   start_time: string; // "HH:MM:SS"
   end_time: string; // "HH:MM:SS"
+  check_in_date?: string | null;
+  check_out_date?: string | null;
+  total_days?: number;
+  room_id?: string | null;
+  cell_number?: number | null;
+  room_label?: string;
+  service_note?: string;
   price_at_booking: number;
   phone: string;
   address: string;
@@ -142,7 +198,10 @@ export type Booking = {
 };
 
 export type BookingWithDetails = Booking & {
-  service: Pick<Service, "id" | "name" | "duration_minutes"> | null;
+  service: Pick<
+    Service,
+    "id" | "name" | "duration_minutes" | "service_type" | "pricing_unit"
+  > | null;
   customer: Pick<
     Customer,
     | "id"

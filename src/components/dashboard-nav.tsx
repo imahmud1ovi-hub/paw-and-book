@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BedDouble,
   CalendarCheck,
   Camera,
   Check,
@@ -25,16 +26,19 @@ import { logoutAction } from "@/app/auth/actions";
 type DashboardNavProps = {
   businessName: string;
   businessSlug: string;
+  logoUrl?: string;
+  hasBoardingRoomsFeature?: boolean;
   access: AccessSummary;
   unreadCount: number;
 };
 
-const navItems = [
+const baseNavItems = [
   { href: "/dashboard", label: "Today", icon: CalendarCheck },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/expenses", label: "Expenses", icon: Receipt },
   { href: "/staff", label: "Staff", icon: UserCog },
   { href: "/dashboard/services", label: "Services", icon: Scissors },
+  { href: "/dashboard/rooms", label: "Rooms", icon: BedDouble, roomsOnly: true },
   { href: "/dashboard/hours", label: "Hours & Settings", icon: Clock },
   { href: "/dashboard/customers", label: "Customers", icon: Users },
   { href: "/dashboard/media", label: "Photos & Video", icon: Camera },
@@ -44,11 +48,17 @@ const navItems = [
 export function DashboardNav({
   businessName,
   businessSlug,
+  logoUrl,
+  hasBoardingRoomsFeature,
   access,
   unreadCount,
 }: DashboardNavProps) {
   const pathname = usePathname();
   const [copied, setCopied] = useState(false);
+
+  const navItems = baseNavItems.filter(
+    (item) => !item.roomsOnly || hasBoardingRoomsFeature
+  );
 
   const bookingPath = `/book/${businessSlug}`;
 
@@ -73,9 +83,18 @@ export function DashboardNav({
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/dashboard"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white overflow-hidden"
             >
-              <PawPrint className="h-5 w-5" />
+              {logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={logoUrl}
+                  alt={businessName}
+                  className="h-9 w-9 object-cover bg-white"
+                />
+              ) : (
+                <PawPrint className="h-5 w-5" />
+              )}
             </Link>
             <div className="min-w-0">
               <div className="font-bold text-stone-900 truncate leading-tight">

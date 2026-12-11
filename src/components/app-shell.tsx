@@ -13,6 +13,7 @@ export async function getAuthedBusinessContext(redirectNext = "/dashboard"): Pro
   business: Business;
   access: AccessSummary;
   unreadCount: number;
+  hasBoardingRoomsFeature: boolean;
 } | null> {
   if (!isSupabaseConfigured()) return null;
 
@@ -30,16 +31,26 @@ export async function getAuthedBusinessContext(redirectNext = "/dashboard"): Pro
     return null;
   }
 
-  const { count: unreadCount } = await supabase
-    .from("bookings")
-    .select("id", { count: "exact", head: true })
-    .eq("business_id", business.id)
-    .eq("is_seen", false);
+  const [{ count: unreadCount }, { data: roomEligibleServices }] =
+    await Promise.all([
+      supabase
+        .from("bookings")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", business.id)
+        .eq("is_seen", false),
+      supabase
+        .from("services")
+        .select("id, service_type")
+        .eq("business_id", business.id)
+        .in("service_type", ["fostering", "sitting"])
+        .limit(1),
+    ]);
 
   return {
     business,
     access: evaluateBusinessAccess(business),
     unreadCount: unreadCount ?? 0,
+    hasBoardingRoomsFeature: (roomEligibleServices?.length ?? 0) > 0,
   };
 }
 
@@ -72,13 +83,15 @@ export async function AppShell({
     );
   }
 
-  const { business, access, unreadCount } = ctx;
+  const { business, access, unreadCount, hasBoardingRoomsFeature } = ctx;
 
   return (
     <div className="min-h-screen flex flex-col">
       <DashboardNav
         businessName={business.name}
         businessSlug={business.slug}
+        logoUrl={business.logo_url}
+        hasBoardingRoomsFeature={hasBoardingRoomsFeature}
         access={access}
         unreadCount={unreadCount}
       />

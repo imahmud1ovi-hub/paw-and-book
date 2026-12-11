@@ -1,15 +1,30 @@
 import Link from "next/link";
-import { PauseCircle, PawPrint } from "lucide-react";
+import {
+  Clock,
+  ExternalLink,
+  Globe,
+  MapPin,
+  PauseCircle,
+  PawPrint,
+  Phone,
+} from "lucide-react";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { evaluateBusinessAccess } from "@/lib/subscription";
-import { getTodayDateString } from "@/lib/format";
+import { formatTime12h, getTodayDateString } from "@/lib/format";
+import {
+  buildGoogleMapsLink,
+  hasRoomEligibleServices,
+  sanitizeExternalUrl,
+} from "@/lib/fostering";
 import { SetupNotice } from "@/components/setup-notice";
-import type {
-  Business,
-  BusinessMedia,
-  Service,
-  WorkingHour,
+import {
+  SHORT_DAY_NAMES,
+  type BoardingRoom,
+  type Business,
+  type BusinessMedia,
+  type Service,
+  type WorkingHour,
 } from "@/types/database";
 import { PublicBookingForm } from "./booking-form";
 import { PublicShopGallery } from "./shop-gallery";
@@ -83,53 +98,171 @@ export default async function PublicBookingPage({
     );
   }
 
-  const [{ data: services }, { data: workingHours }, usageRes, mediaRes] =
-    await Promise.all([
-      supabase
-        .from("services")
-        .select("*")
-        .eq("business_id", business.id)
-        .eq("is_active", true)
-        .order("created_at", { ascending: true })
-        .returns<Service[]>(),
-      supabase
-        .from("working_hours")
-        .select("*")
-        .eq("business_id", business.id)
-        .order("day_of_week", { ascending: true })
-        .returns<WorkingHour[]>(),
-      supabase.rpc("get_monthly_booking_usage", {
-        p_business_id: business.id,
-      }),
-      supabase
-        .from("business_media")
-        .select("*")
-        .eq("business_id", business.id)
-        .order("created_at", { ascending: false })
-        .returns<BusinessMedia[]>(),
-    ]);
+  const [
+    { data: services },
+    { data: workingHours },
+    usageRes,
+    mediaRes,
+    roomsRes,
+  ] = await Promise.all([
+    supabase
+      .from("services")
+      .select("*")
+      .eq("business_id", business.id)
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .returns<Service[]>(),
+    supabase
+      .from("working_hours")
+      .select("*")
+      .eq("business_id", business.id)
+      .order("day_of_week", { ascending: true })
+      .returns<WorkingHour[]>(),
+    supabase.rpc("get_monthly_booking_usage", {
+      p_business_id: business.id,
+    }),
+    supabase
+      .from("business_media")
+      .select("*")
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: false })
+      .returns<BusinessMedia[]>(),
+    supabase
+      .from("boarding_rooms")
+      .select("*")
+      .eq("business_id", business.id)
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .returns<BoardingRoom[]>(),
+  ]);
 
   const activeServices = services ?? [];
   const shopMedia = mediaRes.data ?? [];
+  const activeRooms = hasRoomEligibleServices(activeServices)
+    ? (roomsRes.data ?? [])
+    : [];
+  const hours = workingHours ?? [];
+
   const usageRow = Array.isArray(usageRes.data)
     ? usageRes.data[0]
     : usageRes.data;
   const initialMonthlyCount =
     typeof usageRow?.monthly_count === "number" ? usageRow.monthly_count : 0;
 
+  const shopPhone = (business.shop_phone ?? "").trim();
+  const mapAddress = (business.map_address ?? "").trim();
+  const mapLink = buildGoogleMapsLink(business.map_url, mapAddress);
+  const socials = business.social_links ?? {};
+  const socialEntries = [
+    { label: "Facebook", url: sanitizeExternalUrl(socials.facebook) },
+    { label: "Instagram", url: sanitizeExternalUrl(socials.instagram) },
+    { label: "TikTok", url: sanitizeExternalUrl(socials.tiktok) },
+    { label: "YouTube", url: sanitizeExternalUrl(socials.youtube) },
+    { label: "Website", url: sanitizeExternalUrl(socials.website) },
+  ].filter((s) => Boolean(s.url));
+
   return (
     <div className="min-h-screen py-8 px-4">
       <div className="max-w-2xl mx-auto space-y-6">
-        <header className="text-center">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-600 text-white shadow-xs">
-            <PawPrint className="h-6 w-6" />
+        {/* Compact Shop Header with Logo beside Name + Call / Map / Socials */}
+        <header className="bg-white rounded-2xl border border-stone-200/80 p-5 sm:p-6 shadow-xs text-center space-y-3">
+          <div className="inline-flex items-center justify-center gap-3">
+            {business.logo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={business.logo_url}
+                alt={`${business.name} logo`}
+                className="h-11 w-11 rounded-xl object-cover border border-stone-200 bg-white shadow-2xs shrink-0"
+              />
+            ) : (
+              <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white shadow-xs">
+                <PawPrint className="h-5 w-5" />
+              </div>
+            )}
+            <div className="text-left">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-stone-900 leading-tight">
+                {business.name}
+              </h1>
+              <p className="text-xs text-stone-500">
+                Book an appointment or stay for your pet online
+              </p>
+            </div>
           </div>
-          <h1 className="mt-3 text-2xl sm:text-3xl font-extrabold text-stone-900">
-            {business.name}
-          </h1>
-          <p className="mt-1 text-sm text-stone-600">
-            Book an appointment for your pet in under a minute.
-          </p>
+
+          {mapAddress && (
+            <p className="text-xs text-stone-600 flex items-center justify-center gap-1">
+              <MapPin className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+              <span>{mapAddress}</span>
+            </p>
+          )}
+
+          {/* Call Provider + View on Map + Social Links */}
+          {(shopPhone || mapLink || socialEntries.length > 0) && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {shopPhone && (
+                <a
+                  href={`tel:${shopPhone}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-2xs"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  Call Shop ({shopPhone})
+                </a>
+              )}
+
+              {mapLink && (
+                <a
+                  href={mapLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-800 text-xs font-semibold transition"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-rose-600" />
+                  Open in Maps
+                  <ExternalLink className="h-3 w-3 text-stone-400" />
+                </a>
+              )}
+
+              {socialEntries.map((item) => (
+                <a
+                  key={item.label}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold transition"
+                >
+                  <Globe className="h-3 w-3 text-teal-600" />
+                  {item.label}
+                </a>
+              ))}
+            </div>
+          )}
+
+          {/* Individual Daily Opening & Closing Hours Pill */}
+          {hours.length > 0 && (
+            <details className="pt-1 text-left">
+              <summary className="list-none cursor-pointer inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-teal-700 mx-auto w-full">
+                <Clock className="h-3.5 w-3.5 text-teal-600" />
+                View weekly opening &amp; closing hours
+              </summary>
+              <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] bg-stone-50 rounded-xl p-3 border border-stone-200/70">
+                {hours.map((h) => (
+                  <div
+                    key={h.day_of_week}
+                    className="flex flex-col rounded-lg bg-white px-2.5 py-1.5 border border-stone-200/60"
+                  >
+                    <span className="font-bold text-stone-800">
+                      {SHORT_DAY_NAMES[h.day_of_week]}
+                    </span>
+                    <span className="text-stone-600">
+                      {h.is_open
+                        ? `${formatTime12h(h.open_time)} – ${formatTime12h(h.close_time)}`
+                        : "Closed"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
         </header>
 
         <PublicShopGallery businessName={business.name} media={shopMedia} />
@@ -148,7 +281,8 @@ export default async function PublicBookingPage({
           <PublicBookingForm
             business={business}
             services={activeServices}
-            workingHours={workingHours ?? []}
+            rooms={activeRooms}
+            workingHours={hours}
             initialMonthlyCount={initialMonthlyCount}
             initialDate={getTodayDateString()}
           />

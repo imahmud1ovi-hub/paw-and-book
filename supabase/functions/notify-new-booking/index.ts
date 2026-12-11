@@ -31,6 +31,11 @@ type BookingInsertPayload = {
     phone?: string;
     address?: string;
     pet_type?: string;
+    check_in_date?: string | null;
+    check_out_date?: string | null;
+    total_days?: number | null;
+    room_label?: string | null;
+    service_note?: string | null;
     payment_status?: string;
   };
 };
@@ -148,7 +153,12 @@ Deno.serve(async (req) => {
     }
 
     const serviceName = service?.name ?? "Service";
-    const timeLabel = `${formatTime12h(record.start_time)} – ${formatTime12h(record.end_time)}`;
+    const timeLabel =
+      record.check_in_date && record.check_out_date
+        ? `${record.check_in_date} → ${record.check_out_date} (${record.total_days ?? 1} ${(record.total_days ?? 1) === 1 ? "day" : "days"})`
+        : `${record.booking_date}, ${formatTime12h(record.start_time)} – ${formatTime12h(record.end_time)}`;
+    const roomLabel = (record.room_label ?? "").trim();
+    const serviceNote = (record.service_note ?? "").trim();
     const priceLabel = formatPrice(
       Number(record.price_at_booking),
       business.currency ?? "USD"
@@ -178,7 +188,9 @@ Deno.serve(async (req) => {
           `🐾 New Booking — ${business.name}`,
           ``,
           `✂️ Service: ${serviceName} (${priceLabel})`,
-          `📅 Date & Time: ${record.booking_date}, ${timeLabel}`,
+          `📅 Schedule: ${timeLabel}`,
+          roomLabel ? `🛏️ Room: ${roomLabel}` : null,
+          serviceNote ? `🏷️ Service Note: ${serviceNote}` : null,
           `👤 Client: ${clientName}`,
           `🐶 Pet: ${petName} (${petType})`,
           `📞 Phone: ${phone || "Not provided"}`,

@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { checkBusinessWriteAccess } from "@/lib/business";
-import { isSupportedCurrency, isValidEmail } from "@/lib/format";
+import {
+  isSupportedCurrency,
+  isValidEmail,
+  isValidInternationalPhone,
+} from "@/lib/format";
+import { sanitizeExternalUrl } from "@/lib/fostering";
+import type { SocialLinks } from "@/types/database";
 
 export type HoursActionState = {
   error?: string;
@@ -59,7 +65,8 @@ export async function saveWorkingHoursAction(
   }
 
   revalidatePath("/dashboard/hours");
-  return { success: "Working hours saved!" };
+  revalidatePath(`/book/${access.business.slug}`);
+  return { success: "Individual daily opening & closing hours saved!" };
 }
 
 export async function updateShopSettingsAction(
@@ -87,12 +94,21 @@ export async function updateShopSettingsAction(
   const rawNotificationEmail = String(
     formData.get("notificationEmail") ?? ""
   ).trim();
+  const shopPhone = String(formData.get("shopPhone") ?? "").trim();
+  const mapAddress = String(formData.get("mapAddress") ?? "").trim();
+  const rawMapUrl = String(formData.get("mapUrl") ?? "").trim();
 
   if (!name) {
     return { error: "Shop name cannot be empty." };
   }
 
-  // Blank falls back to signup email; non-blank must be a valid email address
+  if (shopPhone && !isValidInternationalPhone(shopPhone)) {
+    return {
+      error:
+        "Public shop phone must be in international format (e.g. +880 1712 345678 or +351 912 345 678).",
+    };
+  }
+
   let finalNotificationEmail = (user.email ?? "").trim();
   if (rawNotificationEmail) {
     if (!isValidEmail(rawNotificationEmail)) {
@@ -104,6 +120,35 @@ export async function updateShopSettingsAction(
     finalNotificationEmail = rawNotificationEmail;
   }
 
+  const mapUrl = sanitizeExternalUrl(rawMapUrl);
+  if (rawMapUrl && !mapUrl) {
+    return {
+      error: "Please enter a valid Google Maps URL starting with https://.",
+    };
+  }
+
+  const socialLinks: SocialLinks = {};
+  const socialFields = [
+    ["facebook", "socialFacebook"],
+    ["instagram", "socialInstagram"],
+    ["tiktok", "socialTiktok"],
+    ["youtube", "socialYoutube"],
+    ["website", "socialWebsite"],
+  ] as const;
+
+  for (const [key, fieldName] of socialFields) {
+    const raw = String(formData.get(fieldName) ?? "").trim();
+    if (raw) {
+      const clean = sanitizeExternalUrl(raw);
+      if (!clean) {
+        return {
+          error: `Please enter a valid ${key} link (e.g. https://${key}.com/yourshop).`,
+        };
+      }
+      socialLinks[key] = clean;
+    }
+  }
+
   const safeCurrency = isSupportedCurrency(currency) ? currency : "USD";
 
   const { error } = await supabase
@@ -112,6 +157,10 @@ export async function updateShopSettingsAction(
       name,
       currency: safeCurrency,
       notification_email: finalNotificationEmail,
+      shop_phone: shopPhone,
+      map_address: mapAddress,
+      map_url: mapUrl,
+      social_links: socialLinks,
     })
     .eq("id", user.id);
 
@@ -124,6 +173,39 @@ export async function updateShopSettingsAction(
   revalidatePath("/dashboard/services");
   revalidatePath(`/book/${access.business.slug}`);
   return {
-    success: `Shop settings updated! Currency: ${safeCurrency} • New-booking emails: ${finalNotificationEmail}.`,
+    success: `Shop profile saved! Currency: ${safeCurrency} • Alerts: ${finalNotificationEmail}.`,
+  };
+}
+
+export async function saveShopLogoAction(
+  logoUrl: string
+): Promise<HoursActionState> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { error: "Please log in again." };
+
+  const access = await checkBusinessWriteAccess(supabase, user.id);
+  if (!access.allowed || !access.business) {
+    return { error: access.error ?? "Account is read-only." };
+  }
+
+  const cleanUrl = logoUrl.trim();
+  const { error } = await supabase
+    .from("businesses")
+    .update({ logo_url: cleanUrl })
+    .eq("id", user.id);
+
+  if (error) return { error: error.message };
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/hours");
+  revalidatePath(`/book/${access.business.slug}`);
+  return {
+    success: cleanUrl
+      ? "Shop logo updated! Clients will see it neatly next to your shop name."
+      : "Shop logo removed.",
   };
 }
