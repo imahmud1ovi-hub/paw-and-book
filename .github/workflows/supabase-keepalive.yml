@@ -1,0 +1,20 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Run every 3 days at 06:00 UTC so Supabase Free never hits the 7-day inactivity pause
+    - cron: "0 6 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Paw&Book public providers endpoint (triggers live Supabase RPC queries)
+        run: |
+          status=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 "https://paw-and-book.netlify.app/providers")
+          echo "HTTP status: $status"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 400 ]; then
+            echo "Keep-alive ping failed with HTTP $status"
+            exit 1
+          fi
