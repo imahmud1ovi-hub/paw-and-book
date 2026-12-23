@@ -2,8 +2,19 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "paw-and-book",
   "main": ".open-next/worker.js",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "NEXT_PUBLIC_SUPABASE_URL": "https://tksyzcdepmrppgqdrvmn.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_TgvIbJFPAZZpHccwDBX7Jw_eZWaiyWu",
+    "NEXT_PUBLIC_TELEGRAM_BOT_USERNAME": "PawAndBookBot"
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
