@@ -38,6 +38,8 @@
   "exclude": [
     "node_modules",
     "**/*.test.ts",
-    "supabase/functions"
+    "supabase/functions",
+    ".open-next",
+    ".wrangler"
   ]
 }
